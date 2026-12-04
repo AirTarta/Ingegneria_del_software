@@ -1,0 +1,27 @@
+# Byte-compiled / cache Python
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Ambienti virtuali
+.venv/
+venv/
+env/
+.conda/
+
+# Database SQLite locali, lock file e copie di backup runtime
+*.sqlite
+*.sqlite3
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.ldb
+GestionalePalestra/data/*
+!GestionalePalestra/data/.gitkeep
+
+# File temporanei IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
