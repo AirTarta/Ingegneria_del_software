@@ -1,4 +1,4 @@
-"""Modelli di dominio del package Utente (Cap. 5.1 - Figura 21)."""
+# Modelli di dominio del package Utente (Cap. 5.1 - Figura 21).
 
 from __future__ import annotations
 
@@ -11,29 +11,31 @@ from enum import Enum
 from typing import Optional
 
 
+# Ruoli previsti per gli utilizzatori del sistema (RF1).
 class RuoloUtente(str, Enum):
-    """Ruoli previsti per gli utilizzatori del sistema (RF1)."""
 
     AMMINISTRATORE = "AMMINISTRATORE"
     ALLENATORE = "ALLENATORE"
     CLIENTE = "CLIENTE"
 
 
+# Credenziali di accesso associate a un Utilizzatore con password hashata e salt individuale (RNF4).
 class Account:
-    """Credenziali di accesso associate a un Utilizzatore con password hashata e salt individuale (RNF4)."""
 
     _HASH_ALGO = "pbkdf2_sha256"
     _ITERATIONS = 100_000
 
+    # Inizializza l'account validando username e hash della password.
     def __init__(self, username: str, passwordHash: str) -> None:
         self._username: str = ""
         self._passwordHash: str = ""
         self.setUsername(username)
         self.setPasswordHash(passwordHash)
 
+    # Calcola l'hash PBKDF2-HMAC-SHA256 con salt individuale per una password in chiaro (RNF4).
     @classmethod
     def calcolaHashPassword(cls, password: str, salt: Optional[str] = None) -> str:
-        """Calcola l'hash PBKDF2-HMAC-SHA256 con salt individuale per una password in chiaro (RNF4)."""
+        # Impone lunghezza minima della password e genera un salt casuale se assente
         if not isinstance(password, str) or len(password.strip()) < 6:
             raise ValueError("La password deve contenere almeno 6 caratteri.")
         eff_salt = salt if salt else secrets.token_hex(16)
@@ -43,13 +45,15 @@ class Account:
             eff_salt.encode("utf-8"),
             cls._ITERATIONS,
         )
+        # Formato serializzato: algoritmo$iterazioni$salt$digest_hex
         return f"{cls._HASH_ALGO}${cls._ITERATIONS}${eff_salt}${dk.hex()}"
 
+    # Factory di supporto per costruire un Account hashando immediatamente la password.
     @classmethod
     def creaDaPasswordInChiaro(cls, username: str, password: str) -> Account:
-        """Factory di supporto per costruire un Account hashando immediatamente la password."""
         return cls(username=username, passwordHash=cls.calcolaHashPassword(password))
 
+    # Accessori (getter/setter) di username e passwordHash con controllo non-vuoto
     def getUsername(self) -> str:
         return self._username
 
@@ -66,10 +70,11 @@ class Account:
             raise ValueError("L'hash della password non puo' essere vuoto.")
         self._passwordHash = passwordHash.strip()
 
+    # Verifica la password in chiaro contro l'hash con salt individuale memorizzato.
     def verificaPassword(self, password: str) -> bool:
-        """Verifica la password in chiaro contro l'hash con salt individuale memorizzato."""
         if not isinstance(password, str) or not password:
             return False
+        # Estrae algoritmo, iterazioni, salt e digest atteso dal formato memorizzato
         parti = self._passwordHash.split("$")
         if len(parti) == 4 and parti[0] == self._HASH_ALGO:
             try:
@@ -84,13 +89,15 @@ class Account:
                 salt.encode("utf-8"),
                 iterazioni,
             ).hex()
+            # Confronto in tempo costante contro attacchi timing
             return hmac.compare_digest(calcolato, hash_atteso)
         return False
 
 
+# Classe base astratta per tutti i profili che utilizzano il gestionale (Amministratore, Allenatore, Cliente).
 class Utilizzatore(ABC):
-    """Classe base astratta per tutti i profili che utilizzano il gestionale (Amministratore, Allenatore, Cliente)."""
 
+    # Inizializza i campi anagrafici comuni impedendo l'istanziazione diretta della classe astratta.
     def __init__(
         self,
         nome: str,
@@ -117,13 +124,14 @@ class Utilizzatore(ABC):
         self.setTelefono(telefono)
         self.setRuolo(ruolo)
 
+    # Aggiorna in modo atomico email e telefono validando prima entrambi i valori.
     def aggiornaRecapiti(self, email: str, telefono: str) -> None:
-        """Aggiorna in modo atomico email e telefono validando prima entrambi i valori."""
         nuova_email = self._valida_email(email)
         nuovo_telefono = self._valida_telefono(telefono)
         self._email = nuova_email
         self._telefono = nuovo_telefono
 
+    # Accessori (getter) dei campi anagrafici, ruolo e account associato
     def getId(self) -> int:
         return self._id
 
@@ -148,7 +156,9 @@ class Utilizzatore(ABC):
     def getAccount(self) -> Optional[Account]:
         return self._account
 
+    # Mutatori (setter) dei campi anagrafici con validazione dei vincoli di dominio
     def setId(self, id: int) -> None:
+        # Esclude esplicitamente bool (sottoclasse di int) e valori negativi
         if not isinstance(id, int) or isinstance(id, bool) or id < 0:
             raise ValueError("L'identificativo dell'utilizzatore deve essere un intero non negativo.")
         self._id = id
@@ -179,11 +189,13 @@ class Utilizzatore(ABC):
             raise ValueError("Il ruolo specificato non e' valido.")
         self._ruolo = ruolo
 
+    # Accetta None per dissociare l'account oppure un'istanza Account valida
     def setAccount(self, account: Optional[Account]) -> None:
         if account is not None and not isinstance(account, Account):
             raise ValueError("L'account associato non e' valido.")
         self._account = account
 
+    # Valida la presenza e il formato minimo (presenza di '@' e '.' nel dominio) dell'email.
     @staticmethod
     def _valida_email(email: str) -> str:
         if not isinstance(email, str) or not email.strip():
@@ -193,6 +205,7 @@ class Utilizzatore(ABC):
             raise ValueError("L'indirizzo email inserito non ha un formato valido.")
         return pulita
 
+    # Verifica che il numero di telefono sia una stringa non vuota e ne rimuove gli spazi esterni.
     @staticmethod
     def _valida_telefono(telefono: str) -> str:
         if not isinstance(telefono, str) or not telefono.strip():
@@ -200,9 +213,10 @@ class Utilizzatore(ABC):
         return telefono.strip()
 
 
+# Gestore della struttura con accesso amministrativo completo.
 class Amministratore(Utilizzatore):
-    """Gestore della struttura con accesso amministrativo completo."""
 
+    # Inizializza l'amministratore impostando automaticamente il ruolo AMMINISTRATORE.
     def __init__(self, nome: str, cognome: str, email: str, telefono: str) -> None:
         super().__init__(
             nome=nome,
@@ -213,9 +227,10 @@ class Amministratore(Utilizzatore):
         )
 
 
+# Membro tecnico dello staff con qualifica professionale.
 class Allenatore(Utilizzatore):
-    """Membro tecnico dello staff con qualifica professionale."""
 
+    # Inizializza l'allenatore con ruolo ALLENATORE e qualifica professionale obbligatoria.
     def __init__(
         self,
         nome: str,
@@ -234,6 +249,7 @@ class Allenatore(Utilizzatore):
         self._qualifica: str = ""
         self.setQualifica(qualifica)
 
+    # Accessori (getter/setter) della qualifica professionale obbligatoria
     def getQualifica(self) -> str:
         return self._qualifica
 
@@ -243,9 +259,10 @@ class Allenatore(Utilizzatore):
         self._qualifica = qualifica.strip()
 
 
+# Iscritto della palestra che sottoscrive abbonamenti e prenota lezioni.
 class Cliente(Utilizzatore):
-    """Iscritto della palestra che sottoscrive abbonamenti e prenota lezioni."""
 
+    # Inizializza il cliente con ruolo CLIENTE e percorso fotografia vuoto di default.
     def __init__(self, nome: str, cognome: str, email: str, telefono: str) -> None:
         super().__init__(
             nome=nome,
@@ -256,6 +273,7 @@ class Cliente(Utilizzatore):
         )
         self._percorsoFotografia: str = ""
 
+    # Accessori (getter/setter) del percorso fotografia (stringa opzionale ripulita)
     def getPercorsoFotografia(self) -> str:
         return self._percorsoFotografia
 
@@ -265,11 +283,12 @@ class Cliente(Utilizzatore):
         self._percorsoFotografia = percorsoFotografia.strip()
 
 
+# Documento o certificato medico allegato in formato binario al profilo Cliente (RF2, RF21).
 class DocumentoCliente:
-    """Documento o certificato medico allegato in formato binario al profilo Cliente (RF2, RF21)."""
 
     TIPO_CERTIFICATO_MEDICO = "CERTIFICATO_MEDICO"
 
+    # Inizializza il documento associandolo a un Cliente valido e validando tipo, contenuto e scadenza.
     def __init__(
         self,
         cliente: Cliente,
@@ -291,6 +310,7 @@ class DocumentoCliente:
         self.setContenuto(contenuto)
         self.setDataScadenza(dataScadenza)
 
+    # Accessori (getter) dei metadati e del contenuto binario del documento
     def getId(self) -> int:
         return self._id
 
@@ -309,7 +329,9 @@ class DocumentoCliente:
     def getDataScadenza(self) -> Optional[date]:
         return self._dataScadenza
 
+    # Mutatori (setter) dei metadati del documento con controlli di validita'
     def setId(self, id: int) -> None:
+        # Esclude esplicitamente bool e valori negativi
         if not isinstance(id, int) or isinstance(id, bool) or id < 0:
             raise ValueError("L'identificativo del documento deve essere un intero non negativo.")
         self._id = id
@@ -319,6 +341,7 @@ class DocumentoCliente:
             raise ValueError("Il tipo di documento e' obbligatorio.")
         self._tipo = tipo.strip()
 
+    # Converte bytearray in bytes e rifiuta contenuti binari vuoti
     def setContenuto(self, contenuto: bytes) -> None:
         if not isinstance(contenuto, (bytes, bytearray)) or len(contenuto) == 0:
             raise ValueError("Il contenuto binario del documento non puo' essere vuoto.")
@@ -329,6 +352,7 @@ class DocumentoCliente:
             raise ValueError("La data di caricamento deve essere un oggetto date valido.")
         self._dataCaricamento = dataCaricamento
 
+    # Impone la data di scadenza obbligatoria se il tipo indica un certificato medico
     def setDataScadenza(self, dataScadenza: Optional[date]) -> None:
         if "certificato" in self._tipo.lower() and dataScadenza is None:
             raise ValueError("Per un certificato medico la data di scadenza e' obbligatoria.")
@@ -336,8 +360,8 @@ class DocumentoCliente:
             raise ValueError("La data di scadenza deve essere un oggetto date valido oppure None.")
         self._dataScadenza = dataScadenza
 
+    # Restituisce True se il documento non prevede scadenza oppure non e' ancora scaduto alla data indicata.
     def validoAl(self, data: date) -> bool:
-        """Restituisce True se il documento non prevede scadenza oppure non e' ancora scaduto alla data indicata."""
         if not isinstance(data, date):
             raise ValueError("La data di verifica deve essere un oggetto date valido.")
         if self._dataScadenza is None:

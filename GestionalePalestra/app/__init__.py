@@ -1,1 +1,1 @@
-"""Pacchetto applicativo principale del Gestionale Palestra."""
+# Pacchetto applicativo principale del Gestionale Palestra.

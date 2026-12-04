@@ -1,4 +1,4 @@
-"""Esportazione unificata di tutte le interfacce architetturali dei componenti."""
+# Esportazione unificata di tutte le interfacce architetturali dei componenti.
 
 from app.interfaces.amministrazione_interfaces import (
     IAbbonamenti,

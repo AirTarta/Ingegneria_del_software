@@ -1,4 +1,4 @@
-"""Package Sistema: avvisi, copie di backup, verifica scadenze e statistiche."""
+# Package Sistema: espone modelli e servizi per avvisi, backup, scadenze e statistiche.
 
 from app.sistema.models import Avviso, CopiaBackup, Esito, TipoAvviso, esito
 from app.sistema.services import (

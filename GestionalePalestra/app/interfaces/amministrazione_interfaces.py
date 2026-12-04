@@ -1,4 +1,4 @@
-"""Interfacce fornite e richieste dal componente Amministrazione."""
+# Interfacce fornite e richieste dal componente Amministrazione.
 
 from __future__ import annotations
 
@@ -10,21 +10,24 @@ if TYPE_CHECKING:
     from app.amministrazione.models import PDF, Pagamento, Sospensione
 
 
+# Servizio di gestione sospensioni e idoneità fornito da GestoreAbbonamenti.
 class IAbbonamenti(ABC):
-    """Servizio di gestione sospensioni e idoneita' fornito da GestoreAbbonamenti."""
 
+    # Registra il periodo di sospensione e aggiorna stato e scadenza nella stessa transazione.
     @abstractmethod
     def sospendi(self, idAbbonamento: int, inizio: date, fine: date, causale: str) -> Sospensione:
-        """Registra il periodo di sospensione e aggiorna stato e scadenza nella stessa transazione."""
+        pass
 
+    # Verifica che l'abbonamento sia attivo e che il periodo sia valido e compatibile.
     @abstractmethod
     def valutaIdoneitaEPeriodo(self, idAbbonamento: int, inizio: date, fine: date) -> bool:
-        """Verifica che l'abbonamento sia attivo e che il periodo sia valido e compatibile."""
+        pass
 
 
+# Contratto di collaborazione fra componenti per scadenze e sospensioni mediche.
 class IScadenzeAbbonamenti(ABC):
-    """Contratto di collaborazione fra componenti per scadenze e sospensioni mediche."""
 
+    # Aggiorna gli abbonamenti scaduti e applica il blocco medico quando dovuto.
     @abstractmethod
     def aggiornaPerScadenze(
         self,
@@ -32,32 +35,37 @@ class IScadenzeAbbonamenti(ABC):
         oggi: date,
         scadenzaCertificato: Optional[date],
     ) -> None:
-        """Aggiorna gli abbonamenti scaduti e applica il blocco medico quando dovuto."""
+        pass
 
+    # Rimuove soltanto la sospensione medica dopo il rinnovo del certificato e ricalcola lo stato.
     @abstractmethod
     def rimuoviSospensioneMedica(self, idCliente: int) -> None:
-        """Rimuove soltanto la sospensione medica dopo il rinnovo del certificato e ricalcola lo stato."""
+        pass
 
 
+# Servizio di registrazione incassi, storico e generazione ricevute fornito da GestorePagamenti.
 class IPagamenti(ABC):
-    """Servizio di registrazione incassi, storico e generazione ricevute fornito da GestorePagamenti."""
 
+    # Registra l'incasso confermato con causale, importo, metodo e data.
     @abstractmethod
     def registraPagamento(self, dati: Mapping[str, Any]) -> Pagamento:
-        """Registra l'incasso confermato con causale, importo, metodo e data."""
+        pass
 
+    # Restituisce lo storico pagamenti in ordine cronologico nel rispetto dei permessi.
     @abstractmethod
     def storicoCronologico(self, idCliente: int) -> list[Pagamento]:
-        """Restituisce lo storico pagamenti in ordine cronologico nel rispetto dei permessi."""
+        pass
 
+    # Compone dinamicamente il PDF della ricevuta fiscale senza duplicare file nel database.
     @abstractmethod
     def componiRicevuta(self, idPagamento: int) -> PDF:
-        """Compone dinamicamente il PDF della ricevuta fiscale senza duplicare file nel database."""
+        pass
 
 
+# Contratto di collaborazione per l'estrazione degli incassi completati nel periodo.
 class IConsultazioneIncassi(ABC):
-    """Contratto di collaborazione per l'estrazione degli incassi completati nel periodo."""
 
+    # Restituisce gli incassi completati nell'intervallo specificato per i report mensili.
     @abstractmethod
     def consultaIncassiCompletati(self, inizio: date, fine: date) -> list[Pagamento]:
-        """Restituisce gli incassi completati nell'intervallo specificato per i report mensili."""
+        pass

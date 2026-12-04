@@ -1,4 +1,4 @@
-"""Package Attivita': corsi, lezioni, prenotazioni, schede allenamento, turni e gestori."""
+# Package Attivita': espone modelli e servizi per corsi, lezioni, prenotazioni, schede e turni.
 
 from app.attivita.models import (
     Corso,

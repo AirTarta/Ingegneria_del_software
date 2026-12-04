@@ -1,4 +1,4 @@
-"""Unit test delle classi di dominio, enumerazioni e assemblaggio dei componenti."""
+# Unit test delle classi di dominio, enumerazioni e assemblaggio dei componenti.
 
 from __future__ import annotations
 
@@ -54,14 +54,18 @@ from app.utente import (
 from main import costruisciServizi
 
 
+# Stub minimo di IArchivio per verificare il cablaggio dei componenti.
 class _StubArchivio(IArchivio):
-    """Implementazione fittizia minima di IArchivio per verificare il cablaggio dei componenti."""
+    pass
 
 
+# Stub di consultazione incassi basato su lista in memoria.
 class _StubIncassi(IConsultazioneIncassi):
+    # Inizializza lo stub con l'elenco dei pagamenti simulati.
     def __init__(self, pagamenti: list[Pagamento]) -> None:
         self._pagamenti = pagamenti
 
+    # Restituisce i pagamenti confermati compresi nell'intervallo indicato.
     def consultaIncassiCompletati(self, inizio: date, fine: date) -> list[Pagamento]:
         return [
             p
@@ -70,15 +74,20 @@ class _StubIncassi(IConsultazioneIncassi):
         ]
 
 
+# Stub di consultazione occupazione basato su mappa predefinita.
 class _StubOccupazione(IConsultazioneOccupazione):
+    # Inizializza lo stub con i dati simulati di capienza e prenotazioni.
     def __init__(self, mappa: Mapping[int, Any]) -> None:
         self._mappa = mappa
 
+    # Restituisce la mappa di occupazione simulata per l'intervallo richiesto.
     def consultaOccupazione(self, inizio: date, fine: date) -> Mapping[int, Any]:
         return self._mappa
 
 
+# Suite di unit test per i modelli di dominio e il cablaggio applicativo.
 class TestDomainModels(unittest.TestCase):
+    # Verifica che Utilizzatore sia astratto e controlla ruoli e campi delle sottoclassi.
     def test_utilizzatore_astratto_e_sottoclassi(self) -> None:
         with self.assertRaises(TypeError):
             Utilizzatore("Mario", "Rossi", "mario@palestra.it", "3331112233", RuoloUtente.CLIENTE)
@@ -93,6 +102,7 @@ class TestDomainModels(unittest.TestCase):
         self.assertEqual(cliente.getRuolo(), RuoloUtente.CLIENTE)
         self.assertEqual(cliente.getPercorsoFotografia(), "")
 
+    # Verifica hashing con salt individuale (RNF4) e validazione della password.
     def test_account_hash_password_con_salt_individuale_rnf4(self) -> None:
         acc1 = Account.creaDaPasswordInChiaro("marco.neri", "Segreta123")
         acc2 = Account.creaDaPasswordInChiaro("marco.neri2", "Segreta123")
@@ -103,6 +113,7 @@ class TestDomainModels(unittest.TestCase):
         self.assertTrue(acc1.verificaPassword("Segreta123"))
         self.assertFalse(acc1.verificaPassword("PasswordErrata"))
 
+    # Verifica l'obbligo di scadenza del certificato medico e il confronto con il consenso privacy.
     def test_documento_cliente_certificato_medico(self) -> None:
         cliente = Cliente("Marco", "Neri", "marco@palestra.it", "3334445555")
         oggi = date(2026, 5, 10)
@@ -118,6 +129,7 @@ class TestDomainModels(unittest.TestCase):
         consenso = DocumentoCliente(cliente, "CONSENSO_PRIVACY", b"%PDF-privacy", None)
         self.assertTrue(consenso.validoAl(date(2030, 1, 1)))
 
+    # Verifica scadenza dell'abbonamento, validità della sospensione e transizioni di stato.
     def test_abbonamento_sospensione_e_transizioni_stato(self) -> None:
         cliente = Cliente("Marco", "Neri", "marco@palestra.it", "3334445555")
         mensile = TipologiaAbbonamento("Mensile Open", 30, 49.90)
@@ -136,10 +148,12 @@ class TestDomainModels(unittest.TestCase):
         self.assertTrue(sosp.periodoValido())
         self.assertEqual(sosp.durataGiorni(), 10)
 
+        # L'abbonamento annullato non può tornare attivo
         abb.aggiornaStato(StatoAbbonamento.ANNULLATO)
         with self.assertRaises(ValueError):
             abb.aggiornaStato(StatoAbbonamento.ATTIVO)
 
+    # Verifica esito del pagamento, ricevuta PDF (RF8) e validazione dati in GestorePagamenti.
     def test_pagamento_e_generazione_ricevuta_pdf_rf8(self) -> None:
         cliente = Cliente("Marco", "Neri", "marco@palestra.it", "3334445555")
         pag = Pagamento(
@@ -151,6 +165,7 @@ class TestDomainModels(unittest.TestCase):
             esito=StatoPagamento.IN_ATTESA,
         )
         pag.setId(42)
+        # La ricevuta è generabile solo dopo la conferma dell'incasso
         self.assertFalse(pag.incassoConfermato())
         with self.assertRaises(ValueError):
             PDF.generaRicevuta(pag)
@@ -163,6 +178,7 @@ class TestDomainModels(unittest.TestCase):
         self.assertTrue(ricevuta.contenuto.startswith(b"%PDF-1.4"))
         self.assertIn("Marco Neri", ricevuta.testoHtml)
 
+        # Controllo validazione payload pagamenti tramite GestorePagamenti
         gestore_pag = GestorePagamenti(_StubArchivio())
         self.assertTrue(
             gestore_pag.validaDatiPagamento(
@@ -177,6 +193,7 @@ class TestDomainModels(unittest.TestCase):
         )
         self.assertFalse(gestore_pag.validaDatiPagamento({"idCliente": 1, "importo": -10}))
 
+    # Verifica capienza delle lezioni, annullamento prenotazioni, scheda allenamento e turni.
     def test_lezione_capienza_prenotazione_turno_e_scheda(self) -> None:
         coach = Allenatore("Luca", "Verdi", "luca@palestra.it", "3332223333", "Sala Pesi e Pilates")
         cliente = Cliente("Marco", "Neri", "marco@palestra.it", "3334445555")
@@ -192,6 +209,7 @@ class TestDomainModels(unittest.TestCase):
         with self.assertRaises(ValueError):
             lezione.incrementaPostiPrenotati()
 
+        # Verifica prenotazione, disdetta e ripristino posti disponibili
         pren = Prenotazione(cliente, lezione)
         self.assertEqual(pren.getStato(), StatoPrenotazione.CONFERMATA)
         pren.annulla()
@@ -199,6 +217,7 @@ class TestDomainModels(unittest.TestCase):
         self.assertEqual(pren.getStato(), StatoPrenotazione.ANNULLATA)
         self.assertEqual(lezione.postiDisponibili(), 1)
 
+        # Verifica creazione/aggiornamento scheda e vincolo orario del turno
         scheda = SchedaAllenamento(cliente, coach, "Squat 4x8, Panca 4x8", 6)
         scheda.aggiornaProgramma("Stacco 4x5, Trazioni 4x8", 8)
         self.assertEqual(scheda.getDurataSettimane(), 8)
@@ -208,6 +227,7 @@ class TestDomainModels(unittest.TestCase):
         turno = Turno(coach, GiornoSettimana.LUNEDI, time(9, 0), time(13, 0), "Sala pesi")
         self.assertTrue(turno.orarioValido())
 
+    # Verifica avvisi, backup, statistiche su stub e assemblaggio servizi in costruisciServizi.
     def test_sistema_avvisi_backup_statistiche_e_cablaggio_componenti(self) -> None:
         cliente = Cliente("Marco", "Neri", "marco@palestra.it", "3334445555")
         avviso = Avviso(cliente, TipoAvviso.SCADENZA, "Certificato in scadenza", "Rinnova entro 14 giorni")
@@ -218,6 +238,7 @@ class TestDomainModels(unittest.TestCase):
         copia = CopiaBackup("backup_20260501.sqlite", datetime(2026, 5, 1, 23, 0), 4096, Esito.COMPLETATO)
         self.assertEqual(copia.getEsito(), Esito.COMPLETATO)
 
+        # Aggregazione incassi e occupazione tramite stub dedicati
         p1 = Pagamento(cliente, 49.90, "Carta", "Mensile", date(2026, 5, 3), StatoPagamento.COMPLETATO)
         p2 = Pagamento(cliente, 30.10, "Contanti", "PT", date(2026, 5, 18), StatoPagamento.COMPLETATO)
         stat = GestoreStatistiche(
@@ -230,6 +251,7 @@ class TestDomainModels(unittest.TestCase):
         occ = stat.statisticheOccupazione(date(2026, 5, 1), date(2026, 5, 31))
         self.assertEqual(occ["percentualeOccupazioneMedia"], 70.0)
 
+        # Cablaggio completo dei servizi applicativi con archivio stub
         servizi = costruisciServizi(_StubArchivio(), cartellaBackup="data/backups")
         self.assertIsNotNone(servizi.autenticazione)
         self.assertIsNotNone(servizi.statistiche)

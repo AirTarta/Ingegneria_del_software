@@ -1,4 +1,4 @@
-"""Package Utente: entita' anagrafiche, credenziali e gestori."""
+# Package Utente: entita' anagrafiche, credenziali e gestori.
 
 from app.utente.models import (
     Account,

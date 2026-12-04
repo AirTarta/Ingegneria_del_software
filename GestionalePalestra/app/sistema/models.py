@@ -1,4 +1,4 @@
-"""Modelli di dominio del package Sistema (Cap. 5.1 - Figura 24)."""
+# Modelli di dominio del package Sistema (Cap. 5.1 - Figura 24).
 
 from __future__ import annotations
 
@@ -8,16 +8,16 @@ from enum import Enum
 from app.utente.models import Cliente
 
 
+# Tipologie di notifiche/avvisi destinati ai clienti (RF22).
 class TipoAvviso(str, Enum):
-    """Tipologie di notifiche/avvisi destinati ai clienti (RF22)."""
 
     GENERICO = "GENERICO"
     PROMEMORIA = "PROMEMORIA"
     SCADENZA = "SCADENZA"
 
 
+# Esiti di esecuzione di una copia di backup (RF23).
 class Esito(str, Enum):
-    """Esiti di esecuzione di una copia di backup (RF23)."""
 
     COMPLETATO = "COMPLETATO"
     FALLITO = "FALLITO"
@@ -27,9 +27,10 @@ class Esito(str, Enum):
 esito = Esito
 
 
+# Notifica generata dal sistema o dallo staff per informare un Cliente (RF22).
 class Avviso:
-    """Notifica generata dal sistema o dallo staff per informare un Cliente (RF22)."""
 
+    # Inizializza l'avviso associato a un Cliente con data odierna e stato non letto.
     def __init__(
         self,
         cliente: Cliente,
@@ -52,10 +53,11 @@ class Avviso:
         self.setOggetto(oggetto)
         self.setMessaggio(messaggio)
 
+    # Contrassegna l'avviso come letto dal destinatario.
     def segnaLetto(self) -> None:
-        """Contrassegna l'avviso come letto dal destinatario."""
         self.setStatoLettura(True)
 
+    # Accessori (getter) dell'avviso.
     def getId(self) -> int:
         return self._id
 
@@ -77,6 +79,7 @@ class Avviso:
     def getTipo(self) -> TipoAvviso:
         return self._tipo
 
+    # Mutatori (setter) con validazione: id intero >= 0 (esclusi bool), stringhe non vuote, tipi coerenti.
     def setId(self, id: int) -> None:
         if not isinstance(id, int) or isinstance(id, bool) or id < 0:
             raise ValueError("L'identificativo dell'avviso deve essere un intero non negativo.")
@@ -108,9 +111,10 @@ class Avviso:
         self._tipo = tipo
 
 
+# Metadati ed esito di una copia di sicurezza del database SQLite e degli allegati (RF23).
 class CopiaBackup:
-    """Metadati ed esito di una copia di sicurezza del database SQLite e degli allegati (RF23)."""
 
+    # Inizializza i metadati della copia di backup validando nome file, data/ora, dimensione ed esito.
     def __init__(
         self,
         nomeFile: str,
@@ -129,6 +133,7 @@ class CopiaBackup:
         self.setDimensione(dimensione)
         self.setEsito(esito)
 
+    # Accessori (getter) dei metadati di backup.
     def getId(self) -> int:
         return self._id
 
@@ -144,6 +149,7 @@ class CopiaBackup:
     def getEsito(self) -> Esito:
         return self._esito
 
+    # Mutatori (setter) con validazione: id e dimensione interi >= 0 (esclusi bool), nome non vuoto, tipi coerenti.
     def setId(self, id: int) -> None:
         if not isinstance(id, int) or isinstance(id, bool) or id < 0:
             raise ValueError("L'identificativo della copia di backup deve essere un intero non negativo.")

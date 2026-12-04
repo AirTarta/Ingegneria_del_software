@@ -1,4 +1,4 @@
-"""Servizi applicativi del package Sistema: GestoreBackup, GestoreScadenze, GestoreStatistiche."""
+# Servizi applicativi del package Sistema: GestoreBackup, GestoreScadenze, GestoreStatistiche.
 
 from __future__ import annotations
 
@@ -18,9 +18,10 @@ from app.interfaces.utente_interfaces import ICertificati
 from app.sistema.models import CopiaBackup, Esito
 
 
+# Gestisce la pianificazione automatica giornaliera, l'esecuzione e il ripristino dei backup (RF23).
 class GestoreBackup(IBackup):
-    """Gestisce la pianificazione automatica giornaliera, l'esecuzione e il ripristino dei backup (RF23)."""
 
+    # Inizializza il gestore validando percorso di destinazione, orario pianificato e modalita' automatica.
     def __init__(
         self,
         percorsoDestinazione: str,
@@ -37,29 +38,33 @@ class GestoreBackup(IBackup):
         self.setOrarioPianificato(orarioPianificato)
         self.setAutomatico(automatico)
 
+    # Collega o aggiorna il riferimento al repository IArchivio.
     def setArchivio(self, archivio: IArchivio) -> None:
         self._archivio = archivio
 
+    # RF23: aggiorna l'orario del backup giornaliero (mantiene il precedente se la validazione fallisce).
     def configuraOrario(self, orario: time) -> None:
-        """RF23. Aggiorna l'orario del backup giornaliero mantenendo il valore precedente se invalido."""
         self.setOrarioPianificato(orario)
+        # Se l'archivio e' collegato, la persistenza della configurazione e' demandata allo Step 2.
         if self._archivio is not None:
             raise NotImplementedError("Salvataggio configurazione su IArchivio previsto nello Step 2.")
 
+    # RF23: esegue una copia coerente di palestra.sqlite (tramite SQLite Backup API) quando dovuta.
     def eseguiBackupPianificato(self, adesso: datetime) -> CopiaBackup:
-        """RF23. Esegue una copia coerente di palestra.sqlite (tramite SQLite Backup API) quando dovuta."""
         if not isinstance(adesso, datetime):
             raise ValueError("Il timestamp corrente deve essere un oggetto datetime valido.")
         raise NotImplementedError("Da collegare a IArchivio nello Step 2 (SQLite Backup API).")
 
+    # RF23: verifica la copia selezionata ed esegue il ripristino esclusivo del database.
     def ripristinaCopia(self, copia: CopiaBackup) -> None:
-        """RF23. Verifica la copia selezionata ed esegue il ripristino esclusivo del database."""
         if not isinstance(copia, CopiaBackup):
             raise ValueError("E' richiesto un oggetto CopiaBackup valido.")
+        # Consentito il ripristino solo da copie concluse con esito COMPLETATO.
         if copia.getEsito() != Esito.COMPLETATO:
             raise ValueError("Impossibile ripristinare una copia di backup fallita o incompleta.")
         raise NotImplementedError("Da collegare a IArchivio nello Step 2 (SQLite Backup API).")
 
+    # Accessori (getter) della configurazione di backup.
     def getAutomatico(self) -> bool:
         return self._automatico
 
@@ -69,6 +74,7 @@ class GestoreBackup(IBackup):
     def getPercorsoDestinazione(self) -> str:
         return self._percorsoDestinazione
 
+    # Mutatori (setter) con validazione: booleano, oggetto time e percorso stringa non vuoto.
     def setAutomatico(self, automatico: bool) -> None:
         if not isinstance(automatico, bool):
             raise ValueError("Il flag di backup automatico deve essere un valore booleano.")
@@ -85,12 +91,14 @@ class GestoreBackup(IBackup):
         self._percorsoDestinazione = percorsoDestinazione.strip()
 
 
+# Esegue la verifica quotidiana delle scadenze e la generazione degli avvisi automatici (RF21, RF22).
 class GestoreScadenze:
-    """Esegue la verifica quotidiana delle scadenze e la generazione degli avvisi automatici (RF21, RF22)."""
 
+    # Soglie temporali (in giorni) per preavviso scadenza certificato e tolleranza prima della sospensione.
     PREAVVISO_CERTIFICATO_GIORNI = 14
     TOLLERANZA_SOSPESIONE_CERTIFICATO_GIORNI = 7
 
+    # Inizializza il gestore richiedendo IArchivio obbligatorio e collaboratori opzionali.
     def __init__(
         self,
         archivio: IArchivio,
@@ -103,23 +111,23 @@ class GestoreScadenze:
         self._certificati: Optional[ICertificati] = certificati
         self._scadenzeAbbonamenti: Optional[IScadenzeAbbonamenti] = scadenzeAbbonamenti
 
+    # Collega i contratti ICertificati e IScadenzeAbbonamenti (Figura 28).
     def setCollaboratori(
         self,
         certificati: ICertificati,
         scadenzeAbbonamenti: IScadenzeAbbonamenti,
     ) -> None:
-        """Collega i contratti ICertificati e IScadenzeAbbonamenti (Figura 28)."""
         self._certificati = certificati
         self._scadenzeAbbonamenti = scadenzeAbbonamenti
 
+    # RF21: scansiona clienti, abbonamenti e certificati aggiornando stati e sospensioni mediche.
     def verificaScadenze(self, oggi: date) -> None:
-        """RF21. Scansiona clienti, abbonamenti e certificati aggiornando stati e sospensioni mediche."""
         if not isinstance(oggi, date):
             raise ValueError("La data di riferimento per la verifica scadenze non e' valida.")
         raise NotImplementedError("Da collegare a IArchivio nello Step 2 (persistenza SQLite).")
 
+    # RF22: genera senza duplicazioni gli avvisi dovuti per il cliente (es. -14 giorni o scaduto).
     def generaAvvisi(self, idCliente: int, oggi: date) -> int:
-        """RF22. Genera senza duplicazioni gli avvisi dovuti per il cliente (es. -14 giorni o scaduto)."""
         if not isinstance(idCliente, int) or idCliente <= 0:
             raise ValueError("L'identificativo del cliente deve essere un intero positivo.")
         if not isinstance(oggi, date):
@@ -127,9 +135,10 @@ class GestoreScadenze:
         raise NotImplementedError("Da collegare a IArchivio nello Step 2 (persistenza SQLite).")
 
 
+# Aggrega i dati operativi e contabili per i report mensili e l'occupazione dei corsi (RF20).
 class GestoreStatistiche(IStatistiche):
-    """Aggrega i dati operativi e contabili per i report mensili e l'occupazione dei corsi (RF20)."""
 
+    # Inizializza il gestore con archivio e contratti di consultazione opzionali.
     def __init__(
         self,
         archivio: Optional[IArchivio] = None,
@@ -140,17 +149,17 @@ class GestoreStatistiche(IStatistiche):
         self._consultazioneIncassi: Optional[IConsultazioneIncassi] = consultazioneIncassi
         self._consultazioneOccupazione: Optional[IConsultazioneOccupazione] = consultazioneOccupazione
 
+    # Collega i contratti IConsultazioneIncassi e IConsultazioneOccupazione (Figura 28).
     def setCollaboratori(
         self,
         consultazioneIncassi: IConsultazioneIncassi,
         consultazioneOccupazione: IConsultazioneOccupazione,
     ) -> None:
-        """Collega i contratti IConsultazioneIncassi e IConsultazioneOccupazione (Figura 28)."""
         self._consultazioneIncassi = consultazioneIncassi
         self._consultazioneOccupazione = consultazioneOccupazione
 
+    # RF20: calcola il totale degli incassi completati nel mese selezionato (Decimal('0.00') se assenti).
     def reportIncassiMensili(self, anno: int, mese: int) -> Decimal:
-        """RF20. Calcola il totale degli incassi completati nel mese selezionato (Decimal('0.00') se assenti)."""
         if not isinstance(anno, int) or isinstance(anno, bool) or anno < 2000 or anno > 9999:
             raise ValueError("L'anno di riferimento non e' valido.")
         if not isinstance(mese, int) or isinstance(mese, bool) or mese < 1 or mese > 12:
@@ -161,19 +170,21 @@ class GestoreStatistiche(IStatistiche):
                 "Collegare IConsultazioneIncassi o IArchivio nello Step 2 per estrarre i pagamenti."
             )
 
+        # Determina l'intervallo completo del mese ed estrae i pagamenti dal contratto applicativo.
         ultimo_giorno = calendar.monthrange(anno, mese)[1]
         inizio = date(anno, mese, 1)
         fine = date(anno, mese, ultimo_giorno)
         pagamenti = self._consultazioneIncassi.consultaIncassiCompletati(inizio, fine)
 
+        # Somma in Decimal a 2 cifre decimali i soli pagamenti confermati.
         totale = Decimal("0.00")
         for pag in pagamenti:
             if pag.incassoConfermato():
                 totale += Decimal(f"{pag.getImporto():.2f}")
         return totale
 
+    # RF20: calcola i dati sintetici di occupazione delle lezioni nel periodo selezionato.
     def statisticheOccupazione(self, inizio: date, fine: date) -> Mapping[str, Any]:
-        """RF20. Calcola i dati sintetici di occupazione delle lezioni nel periodo selezionato."""
         if not isinstance(inizio, date) or not isinstance(fine, date) or fine < inizio:
             raise ValueError("Intervallo di date per le statistiche non valido.")
 
@@ -182,6 +193,7 @@ class GestoreStatistiche(IStatistiche):
                 "Collegare IConsultazioneOccupazione o IArchivio nello Step 2 per estrarre l'occupazione."
             )
 
+        # Aggrega capienza totale e prenotazioni confermate sulle voci restituite.
         dati_lezioni = self._consultazioneOccupazione.consultaOccupazione(inizio, fine)
         totale_lezioni = len(dati_lezioni)
         posti_totali = 0
@@ -192,6 +204,7 @@ class GestoreStatistiche(IStatistiche):
                 posti_totali += int(voce.get("capienzaMassima", 0))
                 prenotazioni_totali += int(voce.get("postiPrenotati", 0))
 
+        # Calcola la percentuale media di occupazione evitando divisioni per zero.
         tasso_medio = (prenotazioni_totali / posti_totali * 100.0) if posti_totali > 0 else 0.0
         return {
             "inizio": inizio,

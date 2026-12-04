@@ -1,4 +1,4 @@
-"""Punto di ingresso dell'applicazione desktop Gestionale Palestra."""
+# Punto di ingresso dell'applicazione desktop Gestionale Palestra.
 
 from __future__ import annotations
 
@@ -21,9 +21,9 @@ from app.sistema.services import (
 from app.utente.services import GestoreAnagrafica, GestoreAutenticazione
 
 
+# Raccoglie e collega tutti i gestori applicativi secondo il Diagramma dei Componenti (Figura 28).
 @dataclass
 class ContenitoreServizi:
-    """Raccoglie e collega tutti i gestori applicativi secondo il Diagramma dei Componenti (Figura 28)."""
 
     archivio: IArchivio
     autenticazione: GestoreAutenticazione
@@ -38,15 +38,17 @@ class ContenitoreServizi:
     statistiche: GestoreStatistiche
 
 
+# Istanzia e assembla le porte fornite/richieste tra i quattro componenti applicativi.
 def costruisciServizi(
     archivio: IArchivio,
     cartellaBackup: str,
     orarioBackupDefault: time = time(23, 0),
 ) -> ContenitoreServizi:
-    """Istanzia e assembla le porte fornite/richieste tra i quattro componenti applicativi."""
+    # Gestori base che dipendono dal solo archivio di persistenza
     autenticazione = GestoreAutenticazione(archivio=archivio)
     abbonamenti = GestoreAbbonamenti(archivio=archivio)
 
+    # Gestori anagrafici, amministrativi e delle attività collegati tramite le rispettive porte
     anagrafica = GestoreAnagrafica(
         archivio=archivio,
         scadenzeAbbonamenti=abbonamenti,
@@ -64,6 +66,8 @@ def costruisciServizi(
         archivio=archivio,
         consultazioneProfili=anagrafica,
     )
+
+    # Gestori di sistema per backup, controllo scadenze e statistiche aggregate
     backup = GestoreBackup(
         percorsoDestinazione=cartellaBackup,
         orarioPianificato=orarioBackupDefault,
@@ -81,6 +85,7 @@ def costruisciServizi(
         consultazioneOccupazione=prenotazioni,
     )
 
+    # Restituzione del contenitore completo con tutti i servizi collegati
     return ContenitoreServizi(
         archivio=archivio,
         autenticazione=autenticazione,
@@ -96,8 +101,9 @@ def costruisciServizi(
     )
 
 
+# Avvia il Gestionale Palestra (verrà collegato a SQLite nello Step 2 e a PyQt6 nello Step 3).
 def main() -> int:
-    """Avvia il Gestionale Palestra (verra' collegato a SQLite nello Step 2 e a PyQt6 nello Step 3)."""
+    # Inizializza la directory dati locale relativa alla posizione del modulo
     base_dir = os.path.dirname(os.path.abspath(__file__))
     data_dir = os.path.join(base_dir, "data")
     os.makedirs(data_dir, exist_ok=True)

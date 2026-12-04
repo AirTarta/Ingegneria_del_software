@@ -1,4 +1,4 @@
-"""Modelli di dominio del package Attivita' (Cap. 5.1 - Figura 22)."""
+# Modelli di dominio del package Attivita' (Cap. 5.1 - Figura 22).
 
 from __future__ import annotations
 
@@ -8,8 +8,8 @@ from enum import Enum
 from app.utente.models import Allenatore, Cliente
 
 
+# Giorni della settimana per la pianificazione dei turni degli allenatori (RF7).
 class GiornoSettimana(str, Enum):
-    """Giorni della settimana per la pianificazione dei turni degli allenatori (RF7)."""
 
     LUNEDI = "LUNEDI"
     MARTEDI = "MARTEDI"
@@ -20,17 +20,18 @@ class GiornoSettimana(str, Enum):
     DOMENICA = "DOMENICA"
 
 
+# Stati della macchina a stati di una Prenotazione lezione (RF14, RF15, Figura 26).
 class StatoPrenotazione(str, Enum):
-    """Stati della macchina a stati di una Prenotazione lezione (RF14, RF15, Figura 26)."""
 
     ANNULLATA = "ANNULLATA"
     CONFERMATA = "CONFERMATA"
     EROGATA = "EROGATA"
 
 
+# Attivita' sportiva a catalogo con allenatore responsabile e capienza massima (RF6).
 class Corso:
-    """Attivita' sportiva a catalogo caratterizzata da allenatore responsabile e capienza massima (RF6)."""
 
+    # Inizializza il corso validando allenatore, nome, descrizione e capienza.
     def __init__(
         self,
         allenatore: Allenatore,
@@ -51,10 +52,11 @@ class Corso:
         self.setDescrizione(descrizione)
         self.setCapienzaMassima(capienzaMassima)
 
+    # Aggiorna la capienza massima del corso verificando che sia strettamente positiva.
     def impostaCapienza(self, capienza: int) -> None:
-        """Aggiorna la capienza massima del corso verificando che sia strettamente positiva."""
         self.setCapienzaMassima(capienza)
 
+    # Getter dei campi del corso
     def getId(self) -> int:
         return self._id
 
@@ -70,6 +72,7 @@ class Corso:
     def getCapienzaMassima(self) -> int:
         return self._capienzaMassima
 
+    # Setter con validazione: ID >= 0 (no bool), stringhe non vuote per il nome, capienza > 0
     def setId(self, id: int) -> None:
         if not isinstance(id, int) or isinstance(id, bool) or id < 0:
             raise ValueError("L'identificativo del corso deve essere un intero non negativo.")
@@ -96,9 +99,10 @@ class Corso:
         self._capienzaMassima = capienzaMassima
 
 
+# Singola sessione a calendario di un Corso con controllo dei posti disponibili (RF13, RF14).
 class Lezione:
-    """Singola sessione a calendario di un Corso con controllo dei posti disponibili (RF13, RF14)."""
 
+    # Inizializza la lezione associandola al corso e validando data e ora.
     def __init__(self, corso: Corso, dataOra: datetime) -> None:
         if not isinstance(corso, Corso):
             raise ValueError("La lezione deve essere associata a un Corso valido.")
@@ -110,22 +114,23 @@ class Lezione:
 
         self.setDataOra(dataOra)
 
+    # Calcola i posti residui tra capienza massima del corso e posti gia' occupati.
     def postiDisponibili(self) -> int:
-        """Calcola la differenza tra la capienza massima del corso e i posti gia' occupati."""
         return max(0, self._corso.getCapienzaMassima() - self._postiPrenotati)
 
+    # Incrementa di un'unita' i posti occupati se la capienza massima non e' raggiunta.
     def incrementaPostiPrenotati(self) -> None:
-        """Incrementa di un'unita' i posti occupati se la capienza massima non e' stata raggiunta."""
         if self.postiDisponibili() <= 0:
             raise ValueError("Lezione al completo: nessun posto disponibile.")
         self.setPostiPrenotati(self._postiPrenotati + 1)
 
+    # Libera un posto nella lezione a seguito di una disdetta.
     def decrementaPostiPrenotati(self) -> None:
-        """Libera un posto nella lezione a seguito di una disdetta."""
         if self._postiPrenotati <= 0:
             raise ValueError("Nessun posto prenotato da liberare per questa lezione.")
         self.setPostiPrenotati(self._postiPrenotati - 1)
 
+    # Getter dei campi della lezione
     def getId(self) -> int:
         return self._id
 
@@ -138,6 +143,7 @@ class Lezione:
     def getPostiPrenotati(self) -> int:
         return self._postiPrenotati
 
+    # Setter con validazione dei campi della lezione
     def setId(self, id: int) -> None:
         if not isinstance(id, int) or isinstance(id, bool) or id < 0:
             raise ValueError("L'identificativo della lezione deve essere un intero non negativo.")
@@ -148,6 +154,7 @@ class Lezione:
             raise ValueError("La data e ora della lezione devono essere un oggetto datetime valido.")
         self._dataOra = dataOra
 
+    # Vincola i posti prenotati nell'intervallo [0, capienzaMassima] del corso associato.
     def setPostiPrenotati(self, postiPrenotati: int) -> None:
         if not isinstance(postiPrenotati, int) or isinstance(postiPrenotati, bool) or postiPrenotati < 0:
             raise ValueError("Il numero di posti prenotati non puo' essere negativo.")
@@ -156,9 +163,10 @@ class Lezione:
         self._postiPrenotati = postiPrenotati
 
 
+# Prenotazione di un posto effettuata da un Cliente per una Lezione (RF14, RF15, Figura 26).
 class Prenotazione:
-    """Prenotazione di un posto effettuata da un Cliente per una specifica Lezione (RF14, RF15, Figura 26)."""
 
+    # Crea la prenotazione in stato iniziale CONFERMATA alla data odierna.
     def __init__(self, cliente: Cliente, lezione: Lezione) -> None:
         if not isinstance(cliente, Cliente):
             raise ValueError("La prenotazione richiede un profilo Cliente valido.")
@@ -171,24 +179,25 @@ class Prenotazione:
         self._dataPrenotazione: date = date.today()
         self._stato: StatoPrenotazione = StatoPrenotazione.CONFERMATA
 
+    # Imposta lo stato a CONFERMATA (vietato se la prenotazione e' gia' ANNULLATA).
     def conferma(self) -> None:
-        """Imposta lo stato della prenotazione a CONFERMATA."""
         if self._stato == StatoPrenotazione.ANNULLATA:
             raise ValueError("Una prenotazione annullata non puo' essere riconfermata.")
         self.setStato(StatoPrenotazione.CONFERMATA)
 
+    # Annulla una prenotazione confermata portandola nello stato ANNULLATA.
     def annulla(self) -> None:
-        """Consente la disdetta di una prenotazione confermata portandola nello stato ANNULLATA."""
         if self._stato != StatoPrenotazione.CONFERMATA:
             raise ValueError("Soltanto una prenotazione confermata puo' essere annullata.")
         self.setStato(StatoPrenotazione.ANNULLATA)
 
+    # Contrassegna una prenotazione confermata come EROGATA al termine della lezione (Figura 26).
     def segnaErogata(self) -> None:
-        """Contrassegna la prenotazione come EROGATA al termine della lezione (Figura 26)."""
         if self._stato != StatoPrenotazione.CONFERMATA:
             raise ValueError("Soltanto una prenotazione confermata puo' passare allo stato EROGATA.")
         self.setStato(StatoPrenotazione.EROGATA)
 
+    # Getter dei campi della prenotazione
     def getId(self) -> int:
         return self._id
 
@@ -204,6 +213,7 @@ class Prenotazione:
     def getStato(self) -> StatoPrenotazione:
         return self._stato
 
+    # Setter con validazione di ID, data e stato
     def setId(self, id: int) -> None:
         if not isinstance(id, int) or isinstance(id, bool) or id < 0:
             raise ValueError("L'identificativo della prenotazione deve essere un intero non negativo.")
@@ -220,9 +230,10 @@ class Prenotazione:
         self._stato = stato
 
 
+# Piano di esercizi personalizzato assegnato da un Allenatore a un Cliente (RF16, RF17).
 class SchedaAllenamento:
-    """Piano di esercizi personalizzato assegnato da un Allenatore a un Cliente (RF16, RF17)."""
 
+    # Inizializza la scheda alla data odierna validando cliente, allenatore, esercizi e durata.
     def __init__(
         self,
         cliente: Cliente,
@@ -245,8 +256,8 @@ class SchedaAllenamento:
         self.setEsercizi(esercizi)
         self.setDurataSettimane(durataSettimane)
 
+    # Aggiorna esercizi e durata in settimane validando entrambi prima della modifica.
     def aggiornaProgramma(self, esercizi: str, durataSettimane: int) -> None:
-        """Aggiorna la lista degli esercizi e la durata in settimane validando entrambi i parametri."""
         if not isinstance(esercizi, str) or not esercizi.strip():
             raise ValueError("L'elenco degli esercizi della scheda non puo' essere vuoto.")
         if not isinstance(durataSettimane, int) or isinstance(durataSettimane, bool) or durataSettimane <= 0:
@@ -254,6 +265,7 @@ class SchedaAllenamento:
         self.setEsercizi(esercizi)
         self.setDurataSettimane(durataSettimane)
 
+    # Getter dei campi della scheda di allenamento
     def getId(self) -> int:
         return self._id
 
@@ -272,6 +284,7 @@ class SchedaAllenamento:
     def getEsercizi(self) -> str:
         return self._esercizi
 
+    # Setter con validazione: ID >= 0, durata > 0 (no bool), esercizi non vuoti
     def setId(self, id: int) -> None:
         if not isinstance(id, int) or isinstance(id, bool) or id < 0:
             raise ValueError("L'identificativo della scheda deve essere un intero non negativo.")
@@ -298,9 +311,10 @@ class SchedaAllenamento:
         self._esercizi = esercizi.strip()
 
 
+# Disponibilita' e mansione settimanale pianificata per un Allenatore (RF7, RF18).
 class Turno:
-    """Disponibilita' e mansione settimanale pianificata per un Allenatore (RF7, RF18)."""
 
+    # Inizializza il turno verificando allenatore, giorno, coerenza oraria (inizio < fine) e mansione.
     def __init__(
         self,
         allenatore: Allenatore,
@@ -326,12 +340,13 @@ class Turno:
             raise ValueError("L'orario di fine turno deve essere successivo all'orario di inizio.")
         self.setMansione(mansione)
 
+    # Verifica che l'orario di fine turno sia strettamente successivo all'orario di inizio.
     def orarioValido(self) -> bool:
-        """Verifica che l'orario di fine turno sia strettamente successivo all'orario di inizio."""
         return isinstance(self._oraInizio, time) and isinstance(self._oraFine, time) and (
             self._oraInizio < self._oraFine
         )
 
+    # Getter dei campi del turno
     def getId(self) -> int:
         return self._id
 
@@ -350,6 +365,7 @@ class Turno:
     def getMansione(self) -> str:
         return self._mansione
 
+    # Setter con validazione dei vincoli su ID, giorno, intervallo orario e mansione
     def setId(self, id: int) -> None:
         if not isinstance(id, int) or isinstance(id, bool) or id < 0:
             raise ValueError("L'identificativo del turno deve essere un intero non negativo.")
@@ -360,6 +376,7 @@ class Turno:
             raise ValueError("Il giorno della settimana specificato non e' valido.")
         self._giorno = giorno
 
+    # Garantisce che il nuovo inizio preceda l'ora di fine gia' impostata.
     def setOraInizio(self, oraInizio: time) -> None:
         if not isinstance(oraInizio, time):
             raise ValueError("L'orario di inizio turno deve essere un oggetto time valido.")
@@ -367,6 +384,7 @@ class Turno:
             raise ValueError("L'orario di inizio deve precedere l'orario di fine turno.")
         self._oraInizio = oraInizio
 
+    # Garantisce che la nuova fine sia successiva all'ora di inizio corrente.
     def setOraFine(self, oraFine: time) -> None:
         if not isinstance(oraFine, time):
             raise ValueError("L'orario di fine turno deve essere un oggetto time valido.")
