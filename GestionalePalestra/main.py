@@ -44,27 +44,37 @@ def costruisciServizi(
     cartellaBackup: str,
     orarioBackupDefault: time = time(23, 0),
 ) -> ContenitoreServizi:
-    # Gestori base che dipendono dal solo archivio di persistenza
+    # Gestori base che dipendono dal solo archivio di persistenza (e autenticazione condivisa per i permessi)
     autenticazione = GestoreAutenticazione(archivio=archivio)
-    abbonamenti = GestoreAbbonamenti(archivio=archivio)
+    abbonamenti = GestoreAbbonamenti(
+        archivio=archivio,
+        autenticazione=autenticazione,
+    )
 
-    # Gestori anagrafici, amministrativi e delle attività collegati tramite le rispettive porte
+    # Gestori anagrafici, amministrativi e delle attivita' collegati tramite le rispettive porte
     anagrafica = GestoreAnagrafica(
         archivio=archivio,
         scadenzeAbbonamenti=abbonamenti,
+        autenticazione=autenticazione,
     )
     pagamenti = GestorePagamenti(
         archivio=archivio,
         consultazioneProfili=anagrafica,
+        autenticazione=autenticazione,
     )
     corsi_turni = GestoreCorsiTurni(
         archivio=archivio,
         consultazioneProfili=anagrafica,
+        autenticazione=autenticazione,
     )
-    prenotazioni = GestorePrenotazioni(archivio=archivio)
+    prenotazioni = GestorePrenotazioni(
+        archivio=archivio,
+        autenticazione=autenticazione,
+    )
     schede = GestoreSchede(
         archivio=archivio,
         consultazioneProfili=anagrafica,
+        autenticazione=autenticazione,
     )
 
     # Gestori di sistema per backup, controllo scadenze e statistiche aggregate
@@ -73,6 +83,7 @@ def costruisciServizi(
         orarioPianificato=orarioBackupDefault,
         automatico=True,
         archivio=archivio,
+        autenticazione=autenticazione,
     )
     scadenze = GestoreScadenze(
         archivio=archivio,
@@ -83,6 +94,7 @@ def costruisciServizi(
         archivio=archivio,
         consultazioneIncassi=pagamenti,
         consultazioneOccupazione=prenotazioni,
+        autenticazione=autenticazione,
     )
 
     # Restituzione del contenitore completo con tutti i servizi collegati

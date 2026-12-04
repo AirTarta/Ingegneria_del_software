@@ -8,6 +8,7 @@ import unittest
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 from typing import Any, Mapping
+from unittest.mock import MagicMock
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
@@ -54,9 +55,9 @@ from app.utente import (
 from main import costruisciServizi
 
 
-# Stub minimo di IArchivio per verificare il cablaggio dei componenti.
-class _StubArchivio(IArchivio):
-    pass
+# Factory stub di IArchivio conforme al contratto astratto per i test di cablaggio.
+def _StubArchivio() -> IArchivio:
+    return MagicMock(spec=IArchivio)
 
 
 # Stub di consultazione incassi basato su lista in memoria.

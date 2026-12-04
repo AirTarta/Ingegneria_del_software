@@ -19,6 +19,7 @@ from app.utente.models import (
     Amministratore,
     Cliente,
     DocumentoCliente,
+    RuoloUtente,
     Utilizzatore,
 )
 
@@ -71,24 +72,38 @@ class GestoreAutenticazione(IAutenticazione):
     def getUtilizzatoreCorrente(self) -> Optional[Utilizzatore]:
         return self._utilizzatoreCorrente
 
+    # Verifica che esista una sessione attiva e, se indicati, che il ruolo sia autorizzato (RF1, Cap. 6.1).
+    def verificaRuolo(self, *ruoliAmmessi: RuoloUtente) -> Utilizzatore:
+        if self._utilizzatoreCorrente is None:
+            raise PermissionError("Accesso non autenticato: effettuare prima il login.")
+        if ruoliAmmessi and self._utilizzatoreCorrente.getRuolo() not in ruoliAmmessi:
+            raise PermissionError("Permessi insufficienti per eseguire questa operazione.")
+        return self._utilizzatoreCorrente
+
 
 # Gestisce l'anagrafica di clienti e allenatori, gli account e i certificati medici (RF2, RF3, RF4).
 class GestoreAnagrafica(IAnagrafica, IConsultazioneProfili, ICertificati):
 
-    # Inizializza il gestore con l'archivio e il riferimento opzionale a IScadenzeAbbonamenti.
+    # Inizializza il gestore con archivio, riferimento opzionale a IScadenzeAbbonamenti e autenticazione.
     def __init__(
         self,
         archivio: IArchivio,
         scadenzeAbbonamenti: Optional[IScadenzeAbbonamenti] = None,
+        autenticazione: Optional[GestoreAutenticazione] = None,
     ) -> None:
         if archivio is None:
             raise ValueError("Il riferimento a IArchivio e' obbligatorio.")
         self._archivio: IArchivio = archivio
         self._scadenzeAbbonamenti: Optional[IScadenzeAbbonamenti] = scadenzeAbbonamenti
+        self._autenticazione: Optional[GestoreAutenticazione] = autenticazione
 
     # Collega il contratto IScadenzeAbbonamenti per sbloccare le sospensioni mediche (Figura 28).
     def setScadenzeAbbonamenti(self, scadenzeAbbonamenti: IScadenzeAbbonamenti) -> None:
         self._scadenzeAbbonamenti = scadenzeAbbonamenti
+
+    # Collega il gestore autenticazione per la verifica dei permessi di ruolo.
+    def setAutenticazione(self, autenticazione: GestoreAutenticazione) -> None:
+        self._autenticazione = autenticazione
 
     # RF2. Crea una nuova anagrafica o aggiorna un cliente esistente dopo aver validato i dati.
     def salvaCliente(self, cliente: Cliente) -> Cliente:
