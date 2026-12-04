@@ -1,4 +1,4 @@
-"""Package Amministrazione: abbonamenti, sospensioni, pagamenti, ricevute e gestori."""
+# Package Amministrazione: abbonamenti, sospensioni, pagamenti, ricevute e gestori.
 
 from app.amministrazione.models import (
     PDF,

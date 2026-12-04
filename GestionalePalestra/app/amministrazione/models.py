@@ -1,4 +1,4 @@
-"""Modelli di dominio del package Amministrazione (Cap. 5.1 - Figura 23)."""
+# Modelli di dominio del package Amministrazione (Cap. 5.1 - Figura 23).
 
 from __future__ import annotations
 
@@ -10,8 +10,8 @@ from typing import Optional
 from app.utente.models import Cliente
 
 
+# Stati del ciclo di vita di un Abbonamento (RF9, RF10, RF21).
 class StatoAbbonamento(str, Enum):
-    """Stati del ciclo di vita di un Abbonamento (RF9, RF10, RF21)."""
 
     ATTIVO = "ATTIVO"
     SCADUTO = "SCADUTO"
@@ -19,30 +19,27 @@ class StatoAbbonamento(str, Enum):
     ANNULLATO = "ANNULLATO"
 
 
+# Esiti possibili di una transazione di pagamento (RF12, Figura 27).
 class StatoPagamento(str, Enum):
-    """Esiti possibili di una transazione di pagamento (RF12, Figura 27)."""
 
     COMPLETATO = "COMPLETATO"
     FALLITO = "FALLITO"
     IN_ATTESA = "IN_ATTESA"
 
 
+# Rappresentazione in memoria della ricevuta fiscale generata dinamicamente (RF8);
+# non viene persistita nel DB ed e' esportabile come PDF nativo o tramite PyQt6.
 @dataclass(frozen=True)
 class PDF:
-    """Rappresentazione in memoria della ricevuta fiscale generata dinamicamente (RF8).
-
-    Non viene duplicata nel database; puo' essere visualizzata a schermo (HTML/testo)
-    o esportata/stampata su file PDF tramite i bytes standard o QPdfWriter di PyQt6.
-    """
 
     idPagamento: int
     nomeFile: str
     testoHtml: str
     contenuto: bytes
 
+    # Compone dinamicamente layout HTML e flusso binario PDF-1.4 della ricevuta fiscale.
     @classmethod
     def generaRicevuta(cls, pagamento: Pagamento) -> PDF:
-        """Compone dinamicamente layout HTML e flusso binario PDF-1.4 della ricevuta fiscale."""
         if not pagamento.incassoConfermato():
             raise ValueError("Impossibile generare la ricevuta per un pagamento non completato.")
 
@@ -52,6 +49,7 @@ class PDF:
         importo_str = f"{pagamento.getImporto():.2f} EUR"
         id_pag = pagamento.getId()
 
+        # Composizione del documento HTML per visualizzazione/stampa Qt
         html = (
             "<html><body style='font-family: Arial, sans-serif; padding: 24px;'>"
             f"<h2>RICEVUTA DI PAGAMENTO N. {id_pag}</h2>"
@@ -64,6 +62,7 @@ class PDF:
             "</body></html>"
         )
 
+        # Preparazione delle righe testuali per il documento PDF-1.4 minimale
         righe = [
             f"RICEVUTA DI PAGAMENTO N. {id_pag}",
             f"Data: {data_str}",
@@ -81,8 +80,9 @@ class PDF:
             contenuto=pdf_bytes,
         )
 
+    # Esporta la ricevuta su disco (usa QPdfWriter se PyQt6 e' attivo, altrimenti i byte PDF nativi).
     def salvaSuFile(self, percorso: str) -> None:
-        """Esporta la ricevuta su disco (usa QPdfWriter se PyQt6 e' attivo, altrimenti i byte PDF nativi)."""
+        # Se un'istanza QApplication e' attiva, delega la resa grafica HTML a QPdfWriter
         try:
             from PyQt6.QtGui import QPdfWriter, QTextDocument  # type: ignore[import-not-found]
             from PyQt6.QtWidgets import QApplication  # type: ignore[import-not-found]
@@ -96,12 +96,14 @@ class PDF:
         except ImportError:
             pass
 
+        # Fallback su scrittura diretta dei byte PDF generati in memoria
         with open(percorso, "wb") as file_out:
             file_out.write(self.contenuto)
 
+    # Genera un documento PDF 1.4 valido usando esclusivamente la libreria standard Python.
     @staticmethod
     def _costruisci_pdf_minimale(righe: list[str]) -> bytes:
-        """Genera un documento PDF 1.4 valido usando esclusivamente la libreria standard Python."""
+        # Conversione latin-1, escape dei caratteri speciali PDF e istruzioni di testo BT..ET
         comandi_testo = ["BT", "/F1 12 Tf", "50 760 Td", "18 TL"]
         for indice, riga in enumerate(righe):
             testo_sicuro = (
@@ -118,6 +120,7 @@ class PDF:
         comandi_testo.append("ET")
         stream_bytes = "\n".join(comandi_testo).encode("latin-1")
 
+        # Definizione degli oggetti PDF (Catalog, Pages, Page, Font, stream contenuti)
         oggetti = [
             b"1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n",
             b"2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n",
@@ -131,6 +134,7 @@ class PDF:
             + b"\nendstream endobj\n",
         ]
 
+        # Scrittura header PDF, tracciamento degli offset e costruzione di xref e trailer
         buffer = bytearray(b"%PDF-1.4\n")
         offsets: list[int] = []
         for obj in oggetti:
@@ -150,9 +154,10 @@ class PDF:
         return bytes(buffer)
 
 
+# Tipologia di abbonamento a catalogo della palestra (RF5).
 class TipologiaAbbonamento:
-    """Tipologia di abbonamento a catalogo della palestra (RF5)."""
 
+    # Inizializza e valida i dati della tipologia di abbonamento.
     def __init__(self, nomeTipologia: str, durataGiorni: int, prezzo: float) -> None:
         self._id: int = 0
         self._nomeTipologia: str = ""
@@ -163,11 +168,13 @@ class TipologiaAbbonamento:
         self.setDurataGiorni(durataGiorni)
         self.setPrezzo(prezzo)
 
+    # Calcola la data di scadenza a partire dalla data di inizio sommando la durata in giorni.
     def calcolaScadenza(self, dataInizio: date) -> date:
-        """Calcola la data di scadenza a partire dalla data di inizio sommando la durata in giorni."""
         if not isinstance(dataInizio, date):
             raise ValueError("La data di inizio deve essere un oggetto date valido.")
         return dataInizio + timedelta(days=self._durataGiorni)
+
+    # --- Getter ---
 
     def getId(self) -> int:
         return self._id
@@ -180,6 +187,8 @@ class TipologiaAbbonamento:
 
     def getPrezzo(self) -> float:
         return self._prezzo
+
+    # --- Setter con validazione dei campi (id >= 0, nome non vuoto, durata > 0, prezzo >= 0) ---
 
     def setId(self, id: int) -> None:
         if not isinstance(id, int) or isinstance(id, bool) or id < 0:
@@ -202,9 +211,10 @@ class TipologiaAbbonamento:
         self._prezzo = float(prezzo)
 
 
+# Sottoscrizione temporale associata a un Cliente e a una TipologiaAbbonamento (RF9, RF10, RF11).
 class Abbonamento:
-    """Sottoscrizione temporale associata a un Cliente e a una TipologiaAbbonamento (RF9, RF10, RF11)."""
 
+    # Matrice delle transizioni consentite per la macchina a stati dell'abbonamento (ANNULLATO e' terminale).
     _TRANSIZIONI_AMMESSE: dict[StatoAbbonamento, set[StatoAbbonamento]] = {
         StatoAbbonamento.ATTIVO: {
             StatoAbbonamento.ATTIVO,
@@ -228,6 +238,7 @@ class Abbonamento:
         },
     }
 
+    # Crea un abbonamento in stato ATTIVO calcolandone la scadenza iniziale dalla tipologia.
     def __init__(
         self,
         cliente: Cliente,
@@ -248,8 +259,8 @@ class Abbonamento:
         self._dataScadenza: date = tipologia.calcolaScadenza(dataInizio)
         self._stato: StatoAbbonamento = StatoAbbonamento.ATTIVO
 
+    # Aggiorna lo stato dell'abbonamento consentendo soltanto le transizioni ammesse.
     def aggiornaStato(self, stato: StatoAbbonamento) -> None:
-        """Aggiorna lo stato dell'abbonamento consentendo soltanto le transizioni ammesse."""
         if not isinstance(stato, StatoAbbonamento):
             raise ValueError("Lo stato dell'abbonamento specificato non e' valido.")
         ammesse = self._TRANSIZIONI_AMMESSE.get(self._stato, set())
@@ -259,8 +270,8 @@ class Abbonamento:
             )
         self.setStato(stato)
 
+    # Posticipa o ricalcola la data di scadenza verificando che l'abbonamento non sia annullato e scadenza >= inizio.
     def prorogaScadenza(self, nuovaScadenza: date) -> None:
-        """Posticipa o ricalcola la data di scadenza verificando che non preceda la data di inizio."""
         if not isinstance(nuovaScadenza, date):
             raise ValueError("La nuova scadenza deve essere un oggetto date valido.")
         if self._stato == StatoAbbonamento.ANNULLATO:
@@ -269,11 +280,13 @@ class Abbonamento:
             raise ValueError("La nuova data di scadenza non puo' precedere la data di inizio.")
         self.setDataScadenza(nuovaScadenza)
 
+    # Restituisce True se lo stato registrato e' ATTIVO e dataInizio <= al <= dataScadenza.
     def validoAl(self, al: date) -> bool:
-        """Restituisce True se lo stato registrato e' ATTIVO e dataInizio <= al <= dataScadenza."""
         if not isinstance(al, date):
             raise ValueError("La data di verifica deve essere un oggetto date valido.")
         return self._stato == StatoAbbonamento.ATTIVO and self._dataInizio <= al <= self._dataScadenza
+
+    # --- Getter ---
 
     def getId(self) -> int:
         return self._id
@@ -292,6 +305,8 @@ class Abbonamento:
 
     def getStato(self) -> StatoAbbonamento:
         return self._stato
+
+    # --- Setter con validazione di tipo e coerenza temporale (dataInizio <= dataScadenza) ---
 
     def setId(self, id: int) -> None:
         if not isinstance(id, int) or isinstance(id, bool) or id < 0:
@@ -323,11 +338,12 @@ class Abbonamento:
         self._stato = stato
 
 
+# Periodo di congelamento temporaneo associato a un Abbonamento (RF9, RF21).
 class Sospensione:
-    """Periodo di congelamento temporaneo associato a un Abbonamento (RF9, RF21)."""
 
     CAUSALE_CERTIFICATO_SCADUTO = "CERTIFICATO_MEDICO_SCADUTO"
 
+    # Inizializza la sospensione verificando la validita' di abbonamento, periodo e causale.
     def __init__(
         self,
         abbonamento: Abbonamento,
@@ -350,15 +366,17 @@ class Sospensione:
             raise ValueError("La data di fine sospensione non puo' precedere la data di inizio.")
         self.setCausale(causale)
 
+    # Verifica che la data di fine sospensione non preceda la data di inizio.
     def periodoValido(self) -> bool:
-        """Verifica che la data di fine sospensione non preceda la data di inizio."""
         return isinstance(self._dataInizio, date) and isinstance(self._dataFine, date) and (
             self._dataFine >= self._dataInizio
         )
 
+    # Restituisce il numero di giorni inclusivi compresi nel periodo di sospensione.
     def durataGiorni(self) -> int:
-        """Restituisce il numero di giorni compresi nel periodo di sospensione."""
         return (self._dataFine - self._dataInizio).days + 1
+
+    # --- Getter ---
 
     def getId(self) -> int:
         return self._id
@@ -374,6 +392,8 @@ class Sospensione:
 
     def getCausale(self) -> str:
         return self._causale
+
+    # --- Setter con validazione (id >= 0, coerenza dataInizio <= dataFine, causale non vuota) ---
 
     def setId(self, id: int) -> None:
         if not isinstance(id, int) or isinstance(id, bool) or id < 0:
@@ -400,9 +420,10 @@ class Sospensione:
         self._causale = causale.strip()
 
 
+# Transazione di pagamento effettuata da un Cliente (RF12, RF19, Figura 27).
 class Pagamento:
-    """Transazione di pagamento effettuata da un Cliente (RF12, RF19, Figura 27)."""
 
+    # Inizializza la transazione validando cliente, importo, metodo, causale, data, esito e abbonamento opzionale.
     def __init__(
         self,
         cliente: Cliente,
@@ -430,17 +451,19 @@ class Pagamento:
         self.setEsito(esito)
         self.setAbbonamento(abbonamento)
 
+    # Restituisce True solo se la transazione si trova nello stato COMPLETATO.
     def incassoConfermato(self) -> bool:
-        """Restituisce True solo se la transazione si trova nello stato COMPLETATO."""
         return self._esito == StatoPagamento.COMPLETATO
 
+    # Aggiorna l'esito del pagamento secondo la macchina a stati (COMPLETATO e' irreversibile, Figura 27).
     def registraEsito(self, esito: StatoPagamento) -> None:
-        """Aggiorna l'esito del pagamento secondo la macchina a stati (Figura 27)."""
         if not isinstance(esito, StatoPagamento):
             raise ValueError("Lo stato del pagamento specificato non e' valido.")
         if self._esito == StatoPagamento.COMPLETATO and esito != StatoPagamento.COMPLETATO:
             raise ValueError("Un pagamento gia' completato non puo' cambiare stato.")
         self.setEsito(esito)
+
+    # --- Getter ---
 
     def getId(self) -> int:
         return self._id
@@ -465,6 +488,8 @@ class Pagamento:
 
     def getEsito(self) -> StatoPagamento:
         return self._esito
+
+    # --- Setter con validazione dei campi (importo strettamente positivo, stringhe non vuote) ---
 
     def setId(self, id: int) -> None:
         if not isinstance(id, int) or isinstance(id, bool) or id < 0:
