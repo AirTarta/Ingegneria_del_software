@@ -5,7 +5,7 @@ from __future__ import annotations
 import calendar
 from datetime import date, datetime, time
 from decimal import Decimal
-from typing import Any, Mapping, Optional
+from typing import TYPE_CHECKING, Any, Mapping, Optional
 
 from app.interfaces.amministrazione_interfaces import (
     IConsultazioneIncassi,
@@ -17,22 +17,27 @@ from app.interfaces.sistema_interfaces import IBackup, IStatistiche
 from app.interfaces.utente_interfaces import ICertificati
 from app.sistema.models import CopiaBackup, Esito
 
+if TYPE_CHECKING:
+    from app.utente.services import GestoreAutenticazione
+
 
 # Gestisce la pianificazione automatica giornaliera, l'esecuzione e il ripristino dei backup (RF23).
 class GestoreBackup(IBackup):
 
-    # Inizializza il gestore validando percorso di destinazione, orario pianificato e modalita' automatica.
+    # Inizializza il gestore validando percorso di destinazione, orario pianificato, modalita' automatica e autenticazione.
     def __init__(
         self,
         percorsoDestinazione: str,
         orarioPianificato: time,
         automatico: bool = True,
         archivio: Optional[IArchivio] = None,
+        autenticazione: Optional[GestoreAutenticazione] = None,
     ) -> None:
         self._percorsoDestinazione: str = ""
         self._orarioPianificato: time = time(23, 0)
         self._automatico: bool = True
         self._archivio: Optional[IArchivio] = archivio
+        self._autenticazione: Optional[GestoreAutenticazione] = autenticazione
 
         self.setPercorsoDestinazione(percorsoDestinazione)
         self.setOrarioPianificato(orarioPianificato)
@@ -41,6 +46,10 @@ class GestoreBackup(IBackup):
     # Collega o aggiorna il riferimento al repository IArchivio.
     def setArchivio(self, archivio: IArchivio) -> None:
         self._archivio = archivio
+
+    # Collega il gestore autenticazione per la verifica dei permessi di ruolo.
+    def setAutenticazione(self, autenticazione: GestoreAutenticazione) -> None:
+        self._autenticazione = autenticazione
 
     # RF23: aggiorna l'orario del backup giornaliero (mantiene il precedente se la validazione fallisce).
     def configuraOrario(self, orario: time) -> None:
@@ -138,16 +147,18 @@ class GestoreScadenze:
 # Aggrega i dati operativi e contabili per i report mensili e l'occupazione dei corsi (RF20).
 class GestoreStatistiche(IStatistiche):
 
-    # Inizializza il gestore con archivio e contratti di consultazione opzionali.
+    # Inizializza il gestore con archivio, contratti di consultazione e autenticazione opzionali.
     def __init__(
         self,
         archivio: Optional[IArchivio] = None,
         consultazioneIncassi: Optional[IConsultazioneIncassi] = None,
         consultazioneOccupazione: Optional[IConsultazioneOccupazione] = None,
+        autenticazione: Optional[GestoreAutenticazione] = None,
     ) -> None:
         self._archivio: Optional[IArchivio] = archivio
         self._consultazioneIncassi: Optional[IConsultazioneIncassi] = consultazioneIncassi
         self._consultazioneOccupazione: Optional[IConsultazioneOccupazione] = consultazioneOccupazione
+        self._autenticazione: Optional[GestoreAutenticazione] = autenticazione
 
     # Collega i contratti IConsultazioneIncassi e IConsultazioneOccupazione (Figura 28).
     def setCollaboratori(
@@ -157,6 +168,10 @@ class GestoreStatistiche(IStatistiche):
     ) -> None:
         self._consultazioneIncassi = consultazioneIncassi
         self._consultazioneOccupazione = consultazioneOccupazione
+
+    # Collega il gestore autenticazione per la verifica dei permessi di ruolo.
+    def setAutenticazione(self, autenticazione: GestoreAutenticazione) -> None:
+        self._autenticazione = autenticazione
 
     # RF20: calcola il totale degli incassi completati nel mese selezionato (Decimal('0.00') se assenti).
     def reportIncassiMensili(self, anno: int, mese: int) -> Decimal:

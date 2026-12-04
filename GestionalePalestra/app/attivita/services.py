@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import date
-from typing import Any, Mapping, Optional
+from typing import TYPE_CHECKING, Any, Mapping, Optional
 
 from app.attivita.models import (
     Corso,
@@ -21,24 +21,33 @@ from app.interfaces.attivita_interfaces import (
 from app.interfaces.i_archivio import IArchivio
 from app.interfaces.utente_interfaces import IConsultazioneProfili
 
+if TYPE_CHECKING:
+    from app.utente.services import GestoreAutenticazione
+
 
 # Gestisce catalogo corsi, calendario lezioni e turni degli allenatori (RF6, RF7, RF13, RF18).
 class GestoreCorsiTurni(ICorsiTurni):
 
-    # Inizializza il gestore con il riferimento obbligatorio a IArchivio e la consultazione profili opzionale.
+    # Inizializza il gestore con IArchivio obbligatorio, consultazione profili e autenticazione opzionali.
     def __init__(
         self,
         archivio: IArchivio,
         consultazioneProfili: Optional[IConsultazioneProfili] = None,
+        autenticazione: Optional[GestoreAutenticazione] = None,
     ) -> None:
         if archivio is None:
             raise ValueError("Il riferimento a IArchivio e' obbligatorio.")
         self._archivio: IArchivio = archivio
         self._consultazioneProfili: Optional[IConsultazioneProfili] = consultazioneProfili
+        self._autenticazione: Optional[GestoreAutenticazione] = autenticazione
 
     # Collega il contratto IConsultazioneProfili richiesto dal componente (Figura 28).
     def setConsultazioneProfili(self, consultazioneProfili: IConsultazioneProfili) -> None:
         self._consultazioneProfili = consultazioneProfili
+
+    # Collega il gestore autenticazione per la verifica dei permessi di ruolo.
+    def setAutenticazione(self, autenticazione: GestoreAutenticazione) -> None:
+        self._autenticazione = autenticazione
 
     # RF6. Valida corso e idAllenatore; persistenza su IArchivio prevista nello Step 2.
     def salvaCorso(self, corso: Corso, idAllenatore: int) -> Corso:
@@ -96,11 +105,20 @@ class GestoreCorsiTurni(ICorsiTurni):
 # Gestisce prenotazioni e disdette alle lezioni con controllo anti-sovraffollamento (RF14, RF15).
 class GestorePrenotazioni(IPrenotazioni, IConsultazioneOccupazione):
 
-    # Inizializza il gestore richiedendo un riferimento valido a IArchivio.
-    def __init__(self, archivio: IArchivio) -> None:
+    # Inizializza il gestore richiedendo un riferimento valido a IArchivio e l'autenticazione opzionale.
+    def __init__(
+        self,
+        archivio: IArchivio,
+        autenticazione: Optional[GestoreAutenticazione] = None,
+    ) -> None:
         if archivio is None:
             raise ValueError("Il riferimento a IArchivio e' obbligatorio.")
         self._archivio: IArchivio = archivio
+        self._autenticazione: Optional[GestoreAutenticazione] = autenticazione
+
+    # Collega il gestore autenticazione per la verifica dei permessi di ruolo.
+    def setAutenticazione(self, autenticazione: GestoreAutenticazione) -> None:
+        self._autenticazione = autenticazione
 
     # Valida gli ID; verifica esistenza di una prenotazione confermata cliente-lezione prevista nello Step 2.
     def esistePrenotazioneConfermata(self, idCliente: int, idLezione: int) -> bool:
@@ -134,20 +152,26 @@ class GestorePrenotazioni(IPrenotazioni, IConsultazioneOccupazione):
 # Gestisce creazione, modifica e consultazione delle schede di allenamento (RF16, RF17).
 class GestoreSchede(ISchede):
 
-    # Inizializza il gestore con IArchivio obbligatorio e IConsultazioneProfili opzionale.
+    # Inizializza il gestore con IArchivio obbligatorio, IConsultazioneProfili e autenticazione opzionali.
     def __init__(
         self,
         archivio: IArchivio,
         consultazioneProfili: Optional[IConsultazioneProfili] = None,
+        autenticazione: Optional[GestoreAutenticazione] = None,
     ) -> None:
         if archivio is None:
             raise ValueError("Il riferimento a IArchivio e' obbligatorio.")
         self._archivio: IArchivio = archivio
         self._consultazioneProfili: Optional[IConsultazioneProfili] = consultazioneProfili
+        self._autenticazione: Optional[GestoreAutenticazione] = autenticazione
 
     # Collega il contratto IConsultazioneProfili richiesto dal componente (Figura 28).
     def setConsultazioneProfili(self, consultazioneProfili: IConsultazioneProfili) -> None:
         self._consultazioneProfili = consultazioneProfili
+
+    # Collega il gestore autenticazione per la verifica dei permessi di ruolo.
+    def setAutenticazione(self, autenticazione: GestoreAutenticazione) -> None:
+        self._autenticazione = autenticazione
 
     # RF16. Valida cliente, esercizi non vuoti, durata > 0 (no bool) e allenatore opzionale; persistenza nello Step 2.
     def creaOAggiornaScheda(

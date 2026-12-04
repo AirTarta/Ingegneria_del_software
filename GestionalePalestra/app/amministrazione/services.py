@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import date
-from typing import Any, Mapping, Optional
+from typing import TYPE_CHECKING, Any, Mapping, Optional
 
 from app.amministrazione.models import (
     PDF,
@@ -21,15 +21,27 @@ from app.interfaces.amministrazione_interfaces import (
 from app.interfaces.i_archivio import IArchivio
 from app.interfaces.utente_interfaces import IConsultazioneProfili
 
+if TYPE_CHECKING:
+    from app.utente.services import GestoreAutenticazione
+
 
 # Gestisce il catalogo tipologie, le sottoscrizioni, le proroghe e le sospensioni (RF5, RF9, RF10, RF11, RF21).
 class GestoreAbbonamenti(IAbbonamenti, IScadenzeAbbonamenti):
 
-    # Inizializza il gestore associando il riferimento obbligatorio all'archivio.
-    def __init__(self, archivio: IArchivio) -> None:
+    # Inizializza il gestore associando il riferimento obbligatorio all'archivio e l'autenticazione opzionale.
+    def __init__(
+        self,
+        archivio: IArchivio,
+        autenticazione: Optional[GestoreAutenticazione] = None,
+    ) -> None:
         if archivio is None:
             raise ValueError("Il riferimento a IArchivio e' obbligatorio.")
         self._archivio: IArchivio = archivio
+        self._autenticazione: Optional[GestoreAutenticazione] = autenticazione
+
+    # Collega il gestore autenticazione per la verifica dei permessi di ruolo.
+    def setAutenticazione(self, autenticazione: GestoreAutenticazione) -> None:
+        self._autenticazione = autenticazione
 
     # --- CRUD TipologiaAbbonamento (RF5) ---
 
@@ -179,20 +191,26 @@ class GestoreAbbonamenti(IAbbonamenti, IScadenzeAbbonamenti):
 # Gestisce la validazione e registrazione dei pagamenti, lo storico e le ricevute (RF8, RF12, RF19).
 class GestorePagamenti(IPagamenti, IConsultazioneIncassi):
 
-    # Inizializza il gestore con l'archivio obbligatorio e il servizio opzionale di consultazione profili.
+    # Inizializza il gestore con archivio obbligatorio, consultazione profili e autenticazione opzionali.
     def __init__(
         self,
         archivio: IArchivio,
         consultazioneProfili: Optional[IConsultazioneProfili] = None,
+        autenticazione: Optional[GestoreAutenticazione] = None,
     ) -> None:
         if archivio is None:
             raise ValueError("Il riferimento a IArchivio e' obbligatorio.")
         self._archivio: IArchivio = archivio
         self._consultazioneProfili: Optional[IConsultazioneProfili] = consultazioneProfili
+        self._autenticazione: Optional[GestoreAutenticazione] = autenticazione
 
     # Collega il contratto IConsultazioneProfili richiesto dal componente (Figura 28).
     def setConsultazioneProfili(self, consultazioneProfili: IConsultazioneProfili) -> None:
         self._consultazioneProfili = consultazioneProfili
+
+    # Collega il gestore autenticazione per la verifica dei permessi di ruolo.
+    def setAutenticazione(self, autenticazione: GestoreAutenticazione) -> None:
+        self._autenticazione = autenticazione
 
     # Verifica la presenza dei campi obbligatori e la positivita' dell'importo da saldare (RF12).
     def validaDatiPagamento(self, dati: Mapping[str, Any]) -> bool:
