@@ -1,3 +1,6 @@
 # Package Persistenza SQLite (Step 2).
-# Ospiterà l'implementazione concreta di IArchivio basata su sqlite3
-# e sulla SQLite Backup API per il database locale palestra.sqlite.
+# Esporta l'implementazione concreta ArchivioSQLite di IArchivio per palestra.sqlite.
+
+from app.persistence.archivio_sqlite import ArchivioSQLite
+
+__all__ = ["ArchivioSQLite"]

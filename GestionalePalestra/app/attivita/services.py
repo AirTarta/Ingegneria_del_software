@@ -20,6 +20,7 @@ from app.interfaces.attivita_interfaces import (
 )
 from app.interfaces.i_archivio import IArchivio
 from app.interfaces.utente_interfaces import IConsultazioneProfili
+from app.utente.models import RuoloUtente
 
 if TYPE_CHECKING:
     from app.utente.services import GestoreAutenticazione
@@ -28,7 +29,6 @@ if TYPE_CHECKING:
 # Gestisce catalogo corsi, calendario lezioni e turni degli allenatori (RF6, RF7, RF13, RF18).
 class GestoreCorsiTurni(ICorsiTurni):
 
-    # Inizializza il gestore con IArchivio obbligatorio, consultazione profili e autenticazione opzionali.
     def __init__(
         self,
         archivio: IArchivio,
@@ -41,71 +41,123 @@ class GestoreCorsiTurni(ICorsiTurni):
         self._consultazioneProfili: Optional[IConsultazioneProfili] = consultazioneProfili
         self._autenticazione: Optional[GestoreAutenticazione] = autenticazione
 
-    # Collega il contratto IConsultazioneProfili richiesto dal componente (Figura 28).
     def setConsultazioneProfili(self, consultazioneProfili: IConsultazioneProfili) -> None:
         self._consultazioneProfili = consultazioneProfili
 
-    # Collega il gestore autenticazione per la verifica dei permessi di ruolo.
     def setAutenticazione(self, autenticazione: GestoreAutenticazione) -> None:
         self._autenticazione = autenticazione
 
-    # RF6. Valida corso e idAllenatore; persistenza su IArchivio prevista nello Step 2.
+    def _verifica_admin(self) -> None:
+        if self._autenticazione is not None:
+            self._autenticazione.verificaRuolo(RuoloUtente.AMMINISTRATORE)
+
     def salvaCorso(self, corso: Corso, idAllenatore: int) -> Corso:
+        self._verifica_admin()
         if not isinstance(corso, Corso):
             raise ValueError("E' richiesto un oggetto Corso valido.")
         if not isinstance(idAllenatore, int) or idAllenatore <= 0:
             raise ValueError("L'identificativo dell'allenatore deve essere un intero positivo.")
-        raise NotImplementedError("Da collegare a IArchivio nello Step 2 (persistenza SQLite).")
+        allenatore = self._archivio.trovaAllenatore(idAllenatore)
+        if allenatore is None:
+            raise LookupError(f"Allenatore con id {idAllenatore} non trovato.")
+        corso.setAllenatore(allenatore)
+        return self._archivio.salvaCorso(corso)
 
-    # RF6. Valida idCorso; recupero di corso, orari, allenatore e capienza previsto nello Step 2.
     def consultaCorso(self, idCorso: int) -> Corso:
+        if self._autenticazione is not None:
+            self._autenticazione.verificaRuolo()
         if not isinstance(idCorso, int) or idCorso <= 0:
             raise ValueError("L'identificativo del corso deve essere un intero positivo.")
-        raise NotImplementedError("Da collegare a IArchivio nello Step 2 (persistenza SQLite).")
+        corso = self._archivio.trovaCorso(idCorso)
+        if corso is None:
+            raise LookupError(f"Corso con id {idCorso} non trovato.")
+        return corso
 
-    # RF6. Valida idCorso; eliminazione con verifica dei vincoli su lezioni e prenotazioni prevista nello Step 2.
+    def elencaCorsi(self) -> list[Corso]:
+        if self._autenticazione is not None:
+            self._autenticazione.verificaRuolo()
+        return self._archivio.elencaCorsi()
+
     def eliminaCorso(self, idCorso: int) -> bool:
+        self._verifica_admin()
         if not isinstance(idCorso, int) or idCorso <= 0:
             raise ValueError("L'identificativo del corso deve essere un intero positivo.")
-        raise NotImplementedError("Da collegare a IArchivio nello Step 2 (persistenza SQLite).")
+        return self._archivio.eliminaCorso(idCorso)
 
-    # RF13. Valida l'intervallo [inizio, fine]; lettura lezioni in calendario prevista nello Step 2.
+    def salvaLezione(self, lezione: Lezione) -> Lezione:
+        self._verifica_admin()
+        if not isinstance(lezione, Lezione):
+            raise ValueError("E' richiesto un oggetto Lezione valido.")
+        return self._archivio.salvaLezione(lezione)
+
     def consultaCalendario(self, inizio: date, fine: date) -> list[Lezione]:
+        if self._autenticazione is not None:
+            self._autenticazione.verificaRuolo()
         if not isinstance(inizio, date) or not isinstance(fine, date) or fine < inizio:
             raise ValueError("Intervallo di date del calendario non valido.")
-        raise NotImplementedError("Da collegare a IArchivio nello Step 2 (persistenza SQLite).")
+        return self._archivio.elencaLezioniNelPeriodo(inizio, fine)
 
-    # RF7. Valida idAllenatore e orari del turno; controllo sovrapposizioni e salvataggio previsti nello Step 2.
     def salvaTurno(self, idAllenatore: int, turno: Turno) -> Turno:
+        self._verifica_admin()
         if not isinstance(idAllenatore, int) or idAllenatore <= 0:
             raise ValueError("L'identificativo dell'allenatore deve essere un intero positivo.")
         if not isinstance(turno, Turno) or not turno.orarioValido():
             raise ValueError("Il turno specificato non e' valido.")
-        raise NotImplementedError("Da collegare a IArchivio nello Step 2 (persistenza SQLite).")
+        allenatore = self._archivio.trovaAllenatore(idAllenatore)
+        if allenatore is None:
+            raise LookupError(f"Allenatore con id {idAllenatore} non trovato.")
 
-    # RF7. Valida idTurno; recupero del turno programmato e mansioni previsto nello Step 2.
+        for esistente in self._archivio.elencaTurniAllenatore(idAllenatore):
+            if esistente.getId() == turno.getId():
+                continue
+            if esistente.getGiorno() == turno.getGiorno():
+                if (
+                    turno.getOraInizio() < esistente.getOraFine()
+                    and esistente.getOraInizio() < turno.getOraFine()
+                ):
+                    raise ValueError("Il turno si sovrappone ad un altro turno gia' pianificato.")
+
+        turno_salvato = Turno(
+            allenatore=allenatore,
+            giorno=turno.getGiorno(),
+            oraInizio=turno.getOraInizio(),
+            oraFine=turno.getOraFine(),
+            mansione=turno.getMansione(),
+        )
+        turno_salvato.setId(turno.getId())
+        return self._archivio.salvaTurno(turno_salvato)
+
     def consultaTurno(self, idTurno: int) -> Turno:
         if not isinstance(idTurno, int) or idTurno <= 0:
             raise ValueError("L'identificativo del turno deve essere un intero positivo.")
-        raise NotImplementedError("Da collegare a IArchivio nello Step 2 (persistenza SQLite).")
+        turno = self._archivio.trovaTurno(idTurno)
+        if turno is None:
+            raise LookupError(f"Turno con id {idTurno} non trovato.")
+        if self._autenticazione is not None:
+            u = self._autenticazione.verificaRuolo(RuoloUtente.AMMINISTRATORE, RuoloUtente.ALLENATORE)
+            if u.getRuolo() == RuoloUtente.ALLENATORE and turno.getAllenatore().getId() != u.getId():
+                raise PermissionError("Non puoi consultare i turni di un altro allenatore.")
+        return turno
 
-    # RF7. Valida idTurno; rimozione dalla pianificazione settimanale prevista nello Step 2.
     def eliminaTurno(self, idTurno: int) -> bool:
+        self._verifica_admin()
         if not isinstance(idTurno, int) or idTurno <= 0:
             raise ValueError("L'identificativo del turno deve essere un intero positivo.")
-        raise NotImplementedError("Da collegare a IArchivio nello Step 2 (persistenza SQLite).")
+        return self._archivio.eliminaTurno(idTurno)
 
-    # RF18. Valida idAllenatore; elenco turni settimanali e mansioni previsto nello Step 2.
     def elencaTurniAllenatore(self, idAllenatore: int) -> list[Turno]:
         if not isinstance(idAllenatore, int) or idAllenatore <= 0:
             raise ValueError("L'identificativo dell'allenatore deve essere un intero positivo.")
-        raise NotImplementedError("Da collegare a IArchivio nello Step 2 (persistenza SQLite).")
+        if self._autenticazione is not None:
+            u = self._autenticazione.verificaRuolo(RuoloUtente.AMMINISTRATORE, RuoloUtente.ALLENATORE)
+            if u.getRuolo() == RuoloUtente.ALLENATORE and u.getId() != idAllenatore:
+                raise PermissionError("Non puoi consultare i turni di un altro allenatore.")
+        return self._archivio.elencaTurniAllenatore(idAllenatore)
 
 
 # Gestisce prenotazioni e disdette alle lezioni con controllo anti-sovraffollamento (RF14, RF15).
 class GestorePrenotazioni(IPrenotazioni, IConsultazioneOccupazione):
 
-    # Inizializza il gestore richiedendo un riferimento valido a IArchivio e l'autenticazione opzionale.
     def __init__(
         self,
         archivio: IArchivio,
@@ -116,43 +168,86 @@ class GestorePrenotazioni(IPrenotazioni, IConsultazioneOccupazione):
         self._archivio: IArchivio = archivio
         self._autenticazione: Optional[GestoreAutenticazione] = autenticazione
 
-    # Collega il gestore autenticazione per la verifica dei permessi di ruolo.
     def setAutenticazione(self, autenticazione: GestoreAutenticazione) -> None:
         self._autenticazione = autenticazione
 
-    # Valida gli ID; verifica esistenza di una prenotazione confermata cliente-lezione prevista nello Step 2.
     def esistePrenotazioneConfermata(self, idCliente: int, idLezione: int) -> bool:
         if not isinstance(idCliente, int) or idCliente <= 0:
             raise ValueError("L'identificativo del cliente deve essere un intero positivo.")
         if not isinstance(idLezione, int) or idLezione <= 0:
             raise ValueError("L'identificativo della lezione deve essere un intero positivo.")
-        raise NotImplementedError("Da collegare a IArchivio nello Step 2 (persistenza SQLite).")
+        return self._archivio.esistePrenotazioneConfermata(idCliente, idLezione)
 
-    # RF14. Valida gli ID; controllo duplicati, capienza residua e registrazione transazionale previsti nello Step 2.
     def prenotaLezione(self, idCliente: int, idLezione: int) -> Prenotazione:
         if not isinstance(idCliente, int) or idCliente <= 0:
             raise ValueError("L'identificativo del cliente deve essere un intero positivo.")
         if not isinstance(idLezione, int) or idLezione <= 0:
             raise ValueError("L'identificativo della lezione deve essere un intero positivo.")
-        raise NotImplementedError("Da collegare a IArchivio nello Step 2 (persistenza SQLite).")
 
-    # RF15. Valida idPrenotazione; annullamento e liberazione del posto sulla lezione previsti nello Step 2.
+        if self._autenticazione is not None:
+            u = self._autenticazione.verificaRuolo(RuoloUtente.CLIENTE, RuoloUtente.AMMINISTRATORE)
+            if u.getRuolo() == RuoloUtente.CLIENTE and u.getId() != idCliente:
+                raise PermissionError("Non puoi effettuare prenotazioni per un altro cliente.")
+
+        with self._archivio.transazione():
+            cliente = self._archivio.trovaCliente(idCliente)
+            if cliente is None:
+                raise LookupError(f"Cliente con id {idCliente} non trovato.")
+            lezione = self._archivio.trovaLezione(idLezione)
+            if lezione is None:
+                raise LookupError(f"Lezione con id {idLezione} non trovata.")
+            if self._archivio.esistePrenotazioneConfermata(idCliente, idLezione):
+                raise ValueError("Esiste gia' una prenotazione confermata per questa lezione.")
+            lezione.incrementaPostiPrenotati()
+            self._archivio.salvaLezione(lezione)
+            prenotazione = Prenotazione(cliente=cliente, lezione=lezione)
+            return self._archivio.salvaPrenotazione(prenotazione)
+
     def disdiciPrenotazione(self, idPrenotazione: int) -> None:
         if not isinstance(idPrenotazione, int) or idPrenotazione <= 0:
             raise ValueError("L'identificativo della prenotazione deve essere un intero positivo.")
-        raise NotImplementedError("Da collegare a IArchivio nello Step 2 (persistenza SQLite).")
 
-    # Valida l'intervallo [inizio, fine]; aggregazione occupazione lezioni per statistiche prevista nello Step 2.
+        with self._archivio.transazione():
+            pren = self._archivio.trovaPrenotazione(idPrenotazione)
+            if pren is None:
+                raise LookupError(f"Prenotazione {idPrenotazione} non trovata.")
+            if self._autenticazione is not None:
+                u = self._autenticazione.verificaRuolo(RuoloUtente.CLIENTE, RuoloUtente.AMMINISTRATORE)
+                if u.getRuolo() == RuoloUtente.CLIENTE and pren.getCliente().getId() != u.getId():
+                    raise PermissionError("Non puoi disdire la prenotazione di un altro cliente.")
+            pren.annulla()
+            lezione = pren.getLezione()
+            lezione.decrementaPostiPrenotati()
+            self._archivio.salvaLezione(lezione)
+            self._archivio.salvaPrenotazione(pren)
+
+    def elencaPrenotazioniCliente(self, idCliente: int) -> list[Prenotazione]:
+        if self._autenticazione is not None:
+            u = self._autenticazione.verificaRuolo(RuoloUtente.CLIENTE, RuoloUtente.AMMINISTRATORE)
+            if u.getRuolo() == RuoloUtente.CLIENTE and u.getId() != idCliente:
+                raise PermissionError("Non puoi consultare le prenotazioni di un altro cliente.")
+        return self._archivio.elencaPrenotazioniCliente(idCliente)  # type: ignore[attr-defined]
+
     def consultaOccupazione(self, inizio: date, fine: date) -> Mapping[int, Any]:
+        if self._autenticazione is not None:
+            self._autenticazione.verificaRuolo(RuoloUtente.AMMINISTRATORE)
         if not isinstance(inizio, date) or not isinstance(fine, date) or fine < inizio:
             raise ValueError("Intervallo di date per la consultazione dell'occupazione non valido.")
-        raise NotImplementedError("Da collegare a IArchivio nello Step 2 (persistenza SQLite).")
+        lezioni = self._archivio.elencaLezioniNelPeriodo(inizio, fine)
+        return {
+            l.getId(): {
+                "nomeCorso": l.getCorso().getNomeCorso(),
+                "dataOra": l.getDataOra(),
+                "capienzaMassima": l.getCorso().getCapienzaMassima(),
+                "postiPrenotati": l.getPostiPrenotati(),
+            }
+            for l in lezioni
+        }
 
 
 # Gestisce creazione, modifica e consultazione delle schede di allenamento (RF16, RF17).
 class GestoreSchede(ISchede):
 
-    # Inizializza il gestore con IArchivio obbligatorio, IConsultazioneProfili e autenticazione opzionali.
     def __init__(
         self,
         archivio: IArchivio,
@@ -165,15 +260,12 @@ class GestoreSchede(ISchede):
         self._consultazioneProfili: Optional[IConsultazioneProfili] = consultazioneProfili
         self._autenticazione: Optional[GestoreAutenticazione] = autenticazione
 
-    # Collega il contratto IConsultazioneProfili richiesto dal componente (Figura 28).
     def setConsultazioneProfili(self, consultazioneProfili: IConsultazioneProfili) -> None:
         self._consultazioneProfili = consultazioneProfili
 
-    # Collega il gestore autenticazione per la verifica dei permessi di ruolo.
     def setAutenticazione(self, autenticazione: GestoreAutenticazione) -> None:
         self._autenticazione = autenticazione
 
-    # RF16. Valida cliente, esercizi non vuoti, durata > 0 (no bool) e allenatore opzionale; persistenza nello Step 2.
     def creaOAggiornaScheda(
         self,
         idCliente: int,
@@ -189,10 +281,50 @@ class GestoreSchede(ISchede):
             raise ValueError("La durata della scheda in settimane deve essere un intero positivo.")
         if idAllenatore is not None and (not isinstance(idAllenatore, int) or idAllenatore <= 0):
             raise ValueError("L'identificativo dell'allenatore deve essere un intero positivo.")
-        raise NotImplementedError("Da collegare a IArchivio nello Step 2 (persistenza SQLite).")
 
-    # RF17. Valida idCliente; recupero della scheda attiva o None previsto nello Step 2.
+        if self._autenticazione is not None:
+            u = self._autenticazione.verificaRuolo(RuoloUtente.ALLENATORE, RuoloUtente.AMMINISTRATORE)
+            if idAllenatore is None and u.getRuolo() == RuoloUtente.ALLENATORE:
+                idAllenatore = u.getId()
+
+        cliente = self._archivio.trovaCliente(idCliente)
+        if cliente is None:
+            raise LookupError(f"Cliente con id {idCliente} non trovato.")
+
+        if idAllenatore is None:
+            allenatori = self._archivio.elencaAllenatori()
+            if not allenatori:
+                raise LookupError("Nessun allenatore registrato per assegnare la scheda.")
+            allenatore = allenatori[0]
+        else:
+            allenatore = self._archivio.trovaAllenatore(idAllenatore)
+            if allenatore is None:
+                raise LookupError(f"Allenatore con id {idAllenatore} non trovato.")
+
+        esistente = self._archivio.trovaSchedaCliente(idCliente)
+        if esistente is not None:
+            esistente.aggiornaProgramma(esercizi, durata)
+            esistente.setAllenatore(allenatore)
+            esistente.setDataCreazione(date.today())
+            return self._archivio.salvaSchedaAllenamento(esistente)
+
+        scheda = SchedaAllenamento(
+            cliente=cliente,
+            allenatore=allenatore,
+            esercizi=esercizi,
+            durataSettimane=durata,
+        )
+        return self._archivio.salvaSchedaAllenamento(scheda)
+
     def consultaScheda(self, idCliente: int) -> Optional[SchedaAllenamento]:
         if not isinstance(idCliente, int) or idCliente <= 0:
             raise ValueError("L'identificativo del cliente deve essere un intero positivo.")
-        raise NotImplementedError("Da collegare a IArchivio nello Step 2 (persistenza SQLite).")
+        if self._autenticazione is not None:
+            u = self._autenticazione.verificaRuolo(
+                RuoloUtente.ALLENATORE,
+                RuoloUtente.AMMINISTRATORE,
+                RuoloUtente.CLIENTE,
+            )
+            if u.getRuolo() == RuoloUtente.CLIENTE and u.getId() != idCliente:
+                raise PermissionError("Non puoi consultare la scheda di un altro cliente.")
+        return self._archivio.trovaSchedaCliente(idCliente)

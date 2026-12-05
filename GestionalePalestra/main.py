@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import os
+import sys
 from dataclasses import dataclass
-from datetime import time
+from datetime import date, datetime, time
+from typing import Optional
 
 from app.amministrazione.services import GestoreAbbonamenti, GestorePagamenti
 from app.attivita.services import (
@@ -113,18 +115,92 @@ def costruisciServizi(
     )
 
 
-# Avvia il Gestionale Palestra (verrà collegato a SQLite nello Step 2 e a PyQt6 nello Step 3).
+# Avvia il Gestionale Palestra collegando ArchivioSQLite (palestra.sqlite) e la GUI PyQt6.
 def main() -> int:
-    # Inizializza la directory dati locale relativa alla posizione del modulo
+    from PyQt6.QtCore import QTimer
+    from PyQt6.QtWidgets import QApplication, QDialog, QMainWindow
+
+    from app.persistence import ArchivioSQLite
+    from app.utente.models import RuoloUtente
+    from app.views import AdminWindow, AllenatoreWindow, ClienteWindow, LoginDialog
+
     base_dir = os.path.dirname(os.path.abspath(__file__))
     data_dir = os.path.join(base_dir, "data")
+    backup_dir = os.path.join(data_dir, "backup")
     os.makedirs(data_dir, exist_ok=True)
+    os.makedirs(backup_dir, exist_ok=True)
 
-    print(
-        "Gestionale Palestra - Scheletro architetturale pronto.\n"
-        f"Percorso dati previsto: {os.path.join(data_dir, 'palestra.sqlite')}"
-    )
-    return 0
+    db_path = os.path.join(data_dir, "palestra.sqlite")
+    archivio = ArchivioSQLite(db_path)
+    servizi = costruisciServizi(archivio=archivio, cartellaBackup=backup_dir)
+
+    # Verifica giornaliera delle scadenze all'avvio (RF21, RF22)
+    ultima_verifica = date.today()
+    servizi.scadenze.verificaScadenze(ultima_verifica)
+    ultimo_backup_auto: Optional[date] = None
+
+    app = QApplication(sys.argv)
+    app.setApplicationName("Gestionale Palestra")
+
+    def tick_manutenzione() -> None:
+        nonlocal ultima_verifica, ultimo_backup_auto
+        adesso = datetime.now()
+        oggi = adesso.date()
+        if oggi != ultima_verifica:
+            ultima_verifica = oggi
+            servizi.scadenze.verificaScadenze(oggi)
+        if (
+            servizi.backup.getAutomatico()
+            and ultimo_backup_auto != oggi
+            and adesso.time() >= servizi.backup.getOrarioPianificato()
+        ):
+            try:
+                servizi.backup.eseguiBackupPianificato(adesso)
+                ultimo_backup_auto = oggi
+            except Exception:
+                pass
+
+    timer = QTimer()
+    timer.timeout.connect(tick_manutenzione)
+    timer.start(60_000)
+
+    finestra_attiva: Optional[QMainWindow] = None
+
+    def apri_sessione() -> None:
+        nonlocal finestra_attiva
+        dlg = LoginDialog(servizi)
+        if dlg.exec() != QDialog.DialogCode.Accepted:
+            app.quit()
+            return
+        utente = servizi.autenticazione.getUtilizzatoreCorrente()
+        if utente is None:
+            app.quit()
+            return
+
+        def on_logout() -> None:
+            nonlocal finestra_attiva
+            if finestra_attiva is not None:
+                finestra_attiva.close()
+                finestra_attiva = None
+            QTimer.singleShot(0, apri_sessione)
+
+        ruolo = utente.getRuolo()
+        win: QMainWindow
+        if ruolo == RuoloUtente.AMMINISTRATORE:
+            win = AdminWindow(servizi, on_logout)
+        elif ruolo == RuoloUtente.ALLENATORE:
+            win = AllenatoreWindow(servizi, on_logout)
+        else:
+            win = ClienteWindow(servizi, on_logout)
+        finestra_attiva = win
+        win.show()
+
+    try:
+        QTimer.singleShot(0, apri_sessione)
+        return app.exec()
+    finally:
+        timer.stop()
+        archivio.chiudi()
 
 
 if __name__ == "__main__":

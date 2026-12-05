@@ -37,7 +37,7 @@ class GestoreAutenticazione(IAutenticazione):
 
     # Restituisce True quando non esistono account registrati nel database (UC1).
     def verificaPrimoAvvio(self) -> bool:
-        raise NotImplementedError("Da collegare a IArchivio nello Step 2 (persistenza SQLite).")
+        return self._archivio.contaAccount() == 0
 
     # Verifica le credenziali inserite rispetto all'hash salvato e avvia la sessione (RF1).
     def autentica(self, username: str, password: str) -> Account:
@@ -45,7 +45,20 @@ class GestoreAutenticazione(IAutenticazione):
             raise ValueError("Inserire il nome utente.")
         if not isinstance(password, str) or not password:
             raise ValueError("Inserire la password.")
-        raise NotImplementedError("Da collegare a IArchivio nello Step 2 (persistenza SQLite).")
+
+        pulito = username.strip()
+        account = self._archivio.trovaAccountPerUsername(pulito)
+        if account is None or not account.verificaPassword(password):
+            raise ValueError("Credenziali non valide: nome utente o password errati.")
+
+        utilizzatore = self._archivio.trovaUtilizzatorePerUsername(pulito)
+        if utilizzatore is None:
+            raise ValueError("Profilo utilizzatore associato all'account non trovato.")
+
+        utilizzatore.setAccount(account)
+        self._accountCorrente = account
+        self._utilizzatoreCorrente = utilizzatore
+        return account
 
     # Registra il primo account Amministratore principale al primo avvio assoluto (UC1).
     def configuraAmministratoreIniziale(
@@ -56,9 +69,15 @@ class GestoreAutenticazione(IAutenticazione):
     ) -> Account:
         if not isinstance(amministratore, Amministratore):
             raise ValueError("E' richiesto un profilo Amministratore valido.")
-        # Valida username e requisiti minimi password costruendo un Account temporaneo
-        _ = Account.creaDaPasswordInChiaro(username=username, password=password)
-        raise NotImplementedError("Da collegare a IArchivio nello Step 2 (persistenza SQLite).")
+        if not self.verificaPrimoAvvio():
+            raise ValueError("L'amministratore iniziale e' gia' stato configurato.")
+
+        account = Account.creaDaPasswordInChiaro(username=username, password=password)
+        with self._archivio.transazione():
+            salvato = self._archivio.salvaUtilizzatore(amministratore)
+            self._archivio.salvaAccount(salvato.getId(), account)
+            salvato.setAccount(account)
+        return account
 
     # Chiude la sessione autenticata corrente (logout).
     def chiudiSessione(self) -> None:
@@ -97,64 +116,133 @@ class GestoreAnagrafica(IAnagrafica, IConsultazioneProfili, ICertificati):
         self._scadenzeAbbonamenti: Optional[IScadenzeAbbonamenti] = scadenzeAbbonamenti
         self._autenticazione: Optional[GestoreAutenticazione] = autenticazione
 
-    # Collega il contratto IScadenzeAbbonamenti per sbloccare le sospensioni mediche (Figura 28).
     def setScadenzeAbbonamenti(self, scadenzeAbbonamenti: IScadenzeAbbonamenti) -> None:
         self._scadenzeAbbonamenti = scadenzeAbbonamenti
 
-    # Collega il gestore autenticazione per la verifica dei permessi di ruolo.
     def setAutenticazione(self, autenticazione: GestoreAutenticazione) -> None:
         self._autenticazione = autenticazione
 
+    def _verifica_admin(self) -> None:
+        if self._autenticazione is not None:
+            self._autenticazione.verificaRuolo(RuoloUtente.AMMINISTRATORE)
+
+    def _verifica_accesso_cliente(self, idCliente: int) -> None:
+        if self._autenticazione is not None:
+            u = self._autenticazione.verificaRuolo(
+                RuoloUtente.AMMINISTRATORE,
+                RuoloUtente.ALLENATORE,
+                RuoloUtente.CLIENTE,
+            )
+            if u.getRuolo() == RuoloUtente.CLIENTE and u.getId() != idCliente:
+                raise PermissionError("Accesso negato al profilo di un altro cliente.")
+
     # RF2. Crea una nuova anagrafica o aggiorna un cliente esistente dopo aver validato i dati.
     def salvaCliente(self, cliente: Cliente) -> Cliente:
+        self._verifica_admin()
         if not isinstance(cliente, Cliente):
             raise ValueError("Il profilo fornito non e' un Cliente valido.")
-        raise NotImplementedError("Da collegare a IArchivio nello Step 2 (persistenza SQLite).")
+        salvato = self._archivio.salvaUtilizzatore(cliente)
+        assert isinstance(salvato, Cliente)
+        return salvato
 
     # RF2. Recupera il profilo cliente o segnala che l'identificativo non esiste.
     def consultaCliente(self, idCliente: int) -> Cliente:
+        self._verifica_accesso_cliente(idCliente)
         if not isinstance(idCliente, int) or idCliente <= 0:
             raise ValueError("L'identificativo del cliente deve essere un intero positivo.")
-        raise NotImplementedError("Da collegare a IArchivio nello Step 2 (persistenza SQLite).")
+        cliente = self._archivio.trovaCliente(idCliente)
+        if cliente is None:
+            raise LookupError(f"Cliente con id {idCliente} non trovato.")
+        return cliente
+
+    def elencaClienti(self) -> list[Cliente]:
+        if self._autenticazione is not None:
+            self._autenticazione.verificaRuolo(RuoloUtente.AMMINISTRATORE, RuoloUtente.ALLENATORE)
+        return self._archivio.elencaClienti()
 
     # RF3. Crea o aggiorna i dati anagrafici e la qualifica dell'allenatore.
     def salvaAllenatore(self, allenatore: Allenatore) -> Allenatore:
+        self._verifica_admin()
         if not isinstance(allenatore, Allenatore):
             raise ValueError("Il profilo fornito non e' un Allenatore valido.")
-        raise NotImplementedError("Da collegare a IArchivio nello Step 2 (persistenza SQLite).")
+        salvato = self._archivio.salvaUtilizzatore(allenatore)
+        assert isinstance(salvato, Allenatore)
+        return salvato
 
     # RF3. Recupera il profilo allenatore o segnala che l'identificativo non esiste.
     def consultaAllenatore(self, idAllenatore: int) -> Allenatore:
+        if self._autenticazione is not None:
+            self._autenticazione.verificaRuolo()
         if not isinstance(idAllenatore, int) or idAllenatore <= 0:
             raise ValueError("L'identificativo dell'allenatore deve essere un intero positivo.")
-        raise NotImplementedError("Da collegare a IArchivio nello Step 2 (persistenza SQLite).")
+        allenatore = self._archivio.trovaAllenatore(idAllenatore)
+        if allenatore is None:
+            raise LookupError(f"Allenatore con id {idAllenatore} non trovato.")
+        return allenatore
+
+    def elencaAllenatori(self) -> list[Allenatore]:
+        if self._autenticazione is not None:
+            self._autenticazione.verificaRuolo()
+        return self._archivio.elencaAllenatori()
 
     # RF2/RF3. Elimina un profilo cliente o allenatore nel rispetto dei vincoli di integrita'.
     def eliminaProfilo(self, idUtilizzatore: int) -> bool:
+        self._verifica_admin()
         if not isinstance(idUtilizzatore, int) or idUtilizzatore <= 0:
             raise ValueError("L'identificativo dell'utilizzatore deve essere un intero positivo.")
-        raise NotImplementedError("Da collegare a IArchivio nello Step 2 (persistenza SQLite).")
+        if self._autenticazione is not None:
+            corrente = self._autenticazione.getUtilizzatoreCorrente()
+            if corrente is not None and corrente.getId() == idUtilizzatore:
+                raise ValueError("Non e' possibile eliminare il profilo attualmente autenticato.")
+        return self._archivio.eliminaUtilizzatore(idUtilizzatore)
 
     # RF2. Crea l'account dell'utilizzatore oppure ne aggiorna le credenziali salvando solo l'hash.
     def creaOAggiornaAccount(self, idUtilizzatore: int, username: str, password: str) -> Account:
+        self._verifica_admin()
         if not isinstance(idUtilizzatore, int) or idUtilizzatore <= 0:
             raise ValueError("L'identificativo dell'utilizzatore deve essere un intero positivo.")
-        # Valida username e password generando l'hash prima dell'archiviazione
-        _ = Account.creaDaPasswordInChiaro(username=username, password=password)
-        raise NotImplementedError("Da collegare a IArchivio nello Step 2 (persistenza SQLite).")
+        if (
+            self._archivio.trovaCliente(idUtilizzatore) is None
+            and self._archivio.trovaAllenatore(idUtilizzatore) is None
+        ):
+            raise LookupError("Profilo cliente o allenatore non trovato per l'associazione account.")
+        account = Account.creaDaPasswordInChiaro(username=username, password=password)
+        return self._archivio.salvaAccount(idUtilizzatore, account)
 
     # RF2/RF21. Registra il nuovo certificato medico e rimuove l'eventuale sospensione medica.
     def registraCertificato(self, idCliente: int, documento: DocumentoCliente) -> DocumentoCliente:
+        self._verifica_admin()
         if not isinstance(idCliente, int) or idCliente <= 0:
             raise ValueError("L'identificativo del cliente deve essere un intero positivo.")
         if not isinstance(documento, DocumentoCliente):
             raise ValueError("E' richiesto un oggetto DocumentoCliente valido.")
         if documento.getDataScadenza() is None:
             raise ValueError("Il certificato medico richiede obbligatoriamente una data di scadenza.")
-        raise NotImplementedError("Da collegare a IArchivio nello Step 2 (persistenza SQLite).")
+        if self._archivio.trovaCliente(idCliente) is None:
+            raise LookupError(f"Cliente con id {idCliente} non trovato.")
+
+        with self._archivio.transazione():
+            salvato = self._archivio.salvaDocumentoCliente(idCliente, documento)
+            if salvato.validoAl(date.today()) and self._scadenzeAbbonamenti is not None:
+                self._scadenzeAbbonamenti.rimuoviSospensioneMedica(idCliente)
+        return salvato
+
+    # RF2. Salva un documento o consenso nell'archivio del cliente.
+    def salvaDocumento(self, idCliente: int, documento: DocumentoCliente) -> DocumentoCliente:
+        self._verifica_admin()
+        if self._archivio.trovaCliente(idCliente) is None:
+            raise LookupError(f"Cliente con id {idCliente} non trovato.")
+        return self._archivio.salvaDocumentoCliente(idCliente, documento)
+
+    # RF2/RF4. Elenca i documenti associati al cliente.
+    def elencaDocumentiCliente(self, idCliente: int) -> list[DocumentoCliente]:
+        self._verifica_accesso_cliente(idCliente)
+        return self._archivio.elencaDocumentiCliente(idCliente)
 
     # Restituisce la data di scadenza del certificato medico corrente del cliente, se presente.
     def leggiScadenzaCertificato(self, idCliente: int) -> Optional[date]:
+        self._verifica_accesso_cliente(idCliente)
         if not isinstance(idCliente, int) or idCliente <= 0:
             raise ValueError("L'identificativo del cliente deve essere un intero positivo.")
-        raise NotImplementedError("Da collegare a IArchivio nello Step 2 (persistenza SQLite).")
+        cert = self._archivio.trovaUltimoCertificatoMedico(idCliente)
+        return cert.getDataScadenza() if cert is not None else None
