@@ -155,6 +155,11 @@ class IArchivio(ABC):
     def elencaSospensioniAbbonamento(self, idAbbonamento: int) -> list[Sospensione]:
         pass
 
+    # Rimuove le sospensioni automatiche per certificato medico scaduto associate a un abbonamento.
+    @abstractmethod
+    def eliminaSospensioniMedicheAbbonamento(self, idAbbonamento: int) -> int:
+        pass
+
     # Inserisce o aggiorna una transazione di Pagamento.
     @abstractmethod
     def salvaPagamento(self, pagamento: Pagamento) -> Pagamento:
@@ -230,6 +235,11 @@ class IArchivio(ABC):
     # Restituisce tutte le prenotazioni associate a una specifica lezione.
     @abstractmethod
     def elencaPrenotazioniLezione(self, idLezione: int) -> list[Prenotazione]:
+        pass
+
+    # Restituisce tutte le prenotazioni effettuate da uno specifico cliente.
+    @abstractmethod
+    def elencaPrenotazioniCliente(self, idCliente: int) -> list[Prenotazione]:
         pass
 
     # Inserisce o aggiorna un Turno settimanale di un allenatore.

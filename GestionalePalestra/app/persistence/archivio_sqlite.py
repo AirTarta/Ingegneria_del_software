@@ -40,7 +40,6 @@ from app.utente.models import (
 
 # Implementazione locale su SQLite dell'interfaccia IArchivio (RNF2, schema Cap. 5.5).
 class ArchivioSQLite(IArchivio):
-    """Repository SQLite locale conforme al contratto IArchivio e allo schema E/R."""
 
     # Apre il database SQLite sul percorso indicato e inizializza lo schema relazionale se assente.
     def __init__(self, percorso_db: str) -> None:
@@ -78,7 +77,7 @@ class ArchivioSQLite(IArchivio):
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     nome TEXT NOT NULL,
                     cognome TEXT NOT NULL,
-                    email TEXT NOT NULL,
+                    email TEXT NOT NULL COLLATE NOCASE UNIQUE,
                     telefono TEXT NOT NULL,
                     dataRegistrazione TEXT NOT NULL,
                     ruolo TEXT NOT NULL CHECK(ruolo IN ('AMMINISTRATORE', 'ALLENATORE', 'CLIENTE')),
@@ -127,7 +126,7 @@ class ArchivioSQLite(IArchivio):
 
                 CREATE TABLE IF NOT EXISTS Pagamento (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    idCliente INTEGER NOT NULL REFERENCES Utilizzatore(id) ON DELETE CASCADE,
+                    idCliente INTEGER NOT NULL REFERENCES Utilizzatore(id) ON DELETE RESTRICT,
                     idAbbonamento INTEGER REFERENCES Abbonamento(id) ON DELETE SET NULL,
                     importo REAL NOT NULL CHECK(importo > 0),
                     metodoPagamento TEXT NOT NULL,
@@ -371,6 +370,12 @@ class ArchivioSQLite(IArchivio):
         foto = utilizzatore.getPercorsoFotografia() if isinstance(utilizzatore, Cliente) else ""
         try:
             with self.transazione():
+                esistente_email = self._conn.execute(
+                    "SELECT id FROM Utilizzatore WHERE LOWER(email) = LOWER(?) AND id != ?",
+                    (utilizzatore.getEmail(), utilizzatore.getId()),
+                ).fetchone()
+                if esistente_email is not None:
+                    raise ValueError("L'indirizzo email inserito e' gia' associato a un altro utilizzatore.")
                 if utilizzatore.getId() == 0:
                     cur = self._conn.execute(
                         """
@@ -497,7 +502,7 @@ class ArchivioSQLite(IArchivio):
                 return cur.rowcount > 0
         except sqlite3.IntegrityError as exc:
             raise ValueError(
-                "Impossibile eliminare l'utilizzatore: risulta ancora associato a corsi o schede di allenamento."
+                "Impossibile eliminare l'utilizzatore: risulta ancora associato a pagamenti registrati, corsi o schede di allenamento."
             ) from exc
 
     # Inserisce o aggiorna un documento binario (es. certificato medico) per il cliente.
@@ -715,6 +720,15 @@ class ArchivioSQLite(IArchivio):
             risultato.append(s)
         return risultato
 
+    # Rimuove i record di sospensione automatica per certificato medico scaduto di un abbonamento.
+    def eliminaSospensioniMedicheAbbonamento(self, idAbbonamento: int) -> int:
+        with self.transazione():
+            cur = self._conn.execute(
+                "DELETE FROM Sospensione WHERE idAbbonamento = ? AND causale = ?",
+                (idAbbonamento, Sospensione.CAUSALE_CERTIFICATO_SCADUTO),
+            )
+            return int(cur.rowcount or 0)
+
     # Ricostruisce un oggetto Pagamento risolvendo cliente ed eventuale abbonamento.
     def _row_to_pagamento(self, row: sqlite3.Row) -> Pagamento:
         cliente = self.trovaCliente(int(row["idCliente"]))
@@ -848,9 +862,21 @@ class ArchivioSQLite(IArchivio):
         rows = self._conn.execute("SELECT * FROM Corso ORDER BY nomeCorso").fetchall()
         return [self._row_to_corso(r) for r in rows]
 
-    # Elimina un corso (e in cascata le sue lezioni e prenotazioni).
+    # Elimina un corso verificando che non esistano lezioni con prenotazioni confermate (RNF5).
     def eliminaCorso(self, idCorso: int) -> bool:
         with self.transazione():
+            occupata = self._conn.execute(
+                """
+                SELECT 1
+                FROM Lezione l
+                LEFT JOIN Prenotazione p ON p.idLezione = l.id AND p.stato = 'CONFERMATA'
+                WHERE l.idCorso = ? AND (l.postiPrenotati > 0 OR p.id IS NOT NULL)
+                LIMIT 1
+                """,
+                (idCorso,),
+            ).fetchone()
+            if occupata is not None:
+                raise ValueError("Impossibile eliminare il corso: esistono lezioni con prenotazioni confermate.")
             cur = self._conn.execute("DELETE FROM Corso WHERE id = ?", (idCorso,))
             return cur.rowcount > 0
 

@@ -249,7 +249,7 @@ class GestoreAbbonamenti(IAbbonamenti, IScadenzeAbbonamenti):
 
     # --- Sospensioni manuali e automatiche (RF9, RF21) ---
 
-    # Verifica che l'abbonamento sia attivo e che il periodo di sospensione ricada nella sua validita'.
+    # Verifica che l'abbonamento sia attivo, il periodo ricada nella sua validita' e non si sovrapponga ad altre sospensioni.
     def valutaIdoneitaEPeriodo(self, idAbbonamento: int, inizio: date, fine: date) -> bool:
         if not isinstance(idAbbonamento, int) or idAbbonamento <= 0:
             return False
@@ -260,6 +260,10 @@ class GestoreAbbonamenti(IAbbonamenti, IScadenzeAbbonamenti):
             return False
         if inizio < abb.getDataInizio() or inizio > abb.getDataScadenza():
             return False
+        for s in self._archivio.elencaSospensioniAbbonamento(idAbbonamento):
+            if s.getCausale() != Sospensione.CAUSALE_CERTIFICATO_SCADUTO:
+                if inizio <= s.getDataFine() and s.getDataInizio() <= fine:
+                    return False
         return True
 
     # Sospende temporaneamente un abbonamento attivo e ne posticipa la scadenza dei giorni di sospensione (RF9).
@@ -284,6 +288,12 @@ class GestoreAbbonamenti(IAbbonamenti, IScadenzeAbbonamenti):
                 raise ValueError(
                     "La data di inizio sospensione deve essere compresa nel periodo di validita' dell'abbonamento."
                 )
+            for s in self._archivio.elencaSospensioniAbbonamento(idAbbonamento):
+                if s.getCausale() != Sospensione.CAUSALE_CERTIFICATO_SCADUTO:
+                    if inizio <= s.getDataFine() and s.getDataInizio() <= fine:
+                        raise ValueError(
+                            "Il periodo selezionato si sovrappone a una sospensione gia' registrata per questo abbonamento."
+                        )
             sospensione = Sospensione(abbonamento=abb, dataInizio=inizio, dataFine=fine, causale=causale)
             abb.aggiornaStato(StatoAbbonamento.SOSPESO)
             nuova_scadenza = abb.getDataScadenza() + timedelta(days=sospensione.durataGiorni())
@@ -303,33 +313,67 @@ class GestoreAbbonamenti(IAbbonamenti, IScadenzeAbbonamenti):
         if not isinstance(oggi, date):
             raise ValueError("La data di controllo deve essere un oggetto date valido.")
 
+        blocco_medico = scadenzaCertificato is not None and (oggi - scadenzaCertificato).days >= 7
+
         with self._archivio.transazione():
             abbonamenti = self._archivio.elencaAbbonamentiCliente(idCliente)
             for abb in abbonamenti:
-                # Se una sospensione manuale (non medica) si e' conclusa, ripristina lo stato prima dei controlli di scadenza.
+                # Gestisce gli abbonamenti attualmente sospesi distinguendo sospensioni manuali e blocco medico.
                 if abb.getStato() == StatoAbbonamento.SOSPESO:
                     sospensioni = self._archivio.elencaSospensioniAbbonamento(abb.getId())
-                    if (
-                        sospensioni
-                        and sospensioni[0].getCausale() != Sospensione.CAUSALE_CERTIFICATO_SCADUTO
-                        and oggi > sospensioni[0].getDataFine()
-                    ):
-                        nuovo_stato = (
-                            StatoAbbonamento.SCADUTO
-                            if oggi > abb.getDataScadenza()
-                            else StatoAbbonamento.ATTIVO
-                        )
-                        abb.aggiornaStato(nuovo_stato)
-                        self._archivio.salvaAbbonamento(abb)
-                    else:
+                    manuale_non_conclusa = any(
+                        s.getCausale() != Sospensione.CAUSALE_CERTIFICATO_SCADUTO and oggi <= s.getDataFine()
+                        for s in sospensioni
+                    )
+                    ha_sospensione_medica = any(
+                        s.getCausale() == Sospensione.CAUSALE_CERTIFICATO_SCADUTO for s in sospensioni
+                    )
+
+                    if not blocco_medico and ha_sospensione_medica:
+                        self._archivio.eliminaSospensioniMedicheAbbonamento(abb.getId())
+
+                    if manuale_non_conclusa:
+                        if blocco_medico and not ha_sospensione_medica and oggi <= abb.getDataScadenza():
+                            self._archivio.salvaSospensione(
+                                Sospensione(
+                                    abbonamento=abb,
+                                    dataInizio=oggi,
+                                    dataFine=oggi,
+                                    causale=Sospensione.CAUSALE_CERTIFICATO_SCADUTO,
+                                )
+                            )
                         continue
+
+                    if blocco_medico:
+                        if oggi > abb.getDataScadenza() and not ha_sospensione_medica:
+                            abb.aggiornaStato(StatoAbbonamento.SCADUTO)
+                            self._archivio.salvaAbbonamento(abb)
+                        elif not ha_sospensione_medica:
+                            self._archivio.salvaSospensione(
+                                Sospensione(
+                                    abbonamento=abb,
+                                    dataInizio=oggi,
+                                    dataFine=oggi,
+                                    causale=Sospensione.CAUSALE_CERTIFICATO_SCADUTO,
+                                )
+                            )
+                        continue
+
+                    nuovo_stato = (
+                        StatoAbbonamento.SCADUTO
+                        if oggi > abb.getDataScadenza()
+                        else StatoAbbonamento.ATTIVO
+                    )
+                    abb.aggiornaStato(nuovo_stato)
+                    self._archivio.salvaAbbonamento(abb)
+                    continue
 
                 if abb.getStato() != StatoAbbonamento.ATTIVO:
                     continue
                 if oggi > abb.getDataScadenza():
                     abb.aggiornaStato(StatoAbbonamento.SCADUTO)
                     self._archivio.salvaAbbonamento(abb)
-                elif scadenzaCertificato is not None and (oggi - scadenzaCertificato).days >= 7:
+                elif blocco_medico:
                     abb.aggiornaStato(StatoAbbonamento.SOSPESO)
                     sosp = Sospensione(
                         abbonamento=abb,
@@ -340,7 +384,7 @@ class GestoreAbbonamenti(IAbbonamenti, IScadenzeAbbonamenti):
                     self._archivio.salvaAbbonamento(abb)
                     self._archivio.salvaSospensione(sosp)
 
-    # RF21. Rimuove la sola sospensione per certificato scaduto se non esistono altre sospensioni manuali in corso.
+    # RF21. Rimuove la sospensione per certificato scaduto e riattiva l'abbonamento se non restano sospensioni manuali in corso.
     def rimuoviSospensioneMedica(self, idCliente: int) -> None:
         if not isinstance(idCliente, int) or idCliente <= 0:
             raise ValueError("L'identificativo del cliente deve essere un intero positivo.")
@@ -351,16 +395,18 @@ class GestoreAbbonamenti(IAbbonamenti, IScadenzeAbbonamenti):
                 if abb.getStato() != StatoAbbonamento.SOSPESO:
                     continue
                 sospensioni = self._archivio.elencaSospensioniAbbonamento(abb.getId())
+                ha_sospensione_medica = any(
+                    s.getCausale() == Sospensione.CAUSALE_CERTIFICATO_SCADUTO for s in sospensioni
+                )
+                if not ha_sospensione_medica:
+                    continue
+                self._archivio.eliminaSospensioniMedicheAbbonamento(abb.getId())
                 altra_sospensione_attiva = any(
                     s.getCausale() != Sospensione.CAUSALE_CERTIFICATO_SCADUTO
-                    and s.getDataInizio() <= oggi <= s.getDataFine()
+                    and oggi <= s.getDataFine()
                     for s in sospensioni
                 )
-                if (
-                    sospensioni
-                    and sospensioni[0].getCausale() == Sospensione.CAUSALE_CERTIFICATO_SCADUTO
-                    and not altra_sospensione_attiva
-                ):
+                if not altra_sospensione_attiva:
                     nuovo_stato = (
                         StatoAbbonamento.SCADUTO
                         if oggi > abb.getDataScadenza()
