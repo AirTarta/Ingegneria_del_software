@@ -30,7 +30,9 @@ from app.views.profilo_widget import ProfiloWidget
 from main import ContenitoreServizi
 
 
+# Dashboard dell'Allenatore con schede Turni, Calendario Corsi, Schede di Allenamento e Profilo.
 class AllenatoreWindow(QMainWindow):
+    # Inizializza la finestra dell'allenatore autenticato e popola le quattro schede operative.
     def __init__(
         self,
         servizi: ContenitoreServizi,
@@ -47,7 +49,8 @@ class AllenatoreWindow(QMainWindow):
         self._turni: list[Turno] = []
         self._lezioni: list[Lezione] = []
 
-        self.setWindowTitle(f"Gestionale Palestra - Area Allenatore ({f"{self._allenatore.getNome()} {self._allenatore.getCognome()}"})")
+        nome_completo = f"{self._allenatore.getNome()} {self._allenatore.getCognome()}"
+        self.setWindowTitle(f"Gestionale Palestra - Area Allenatore ({nome_completo})")
         self.resize(940, 640)
 
         central = QWidget(self)
@@ -55,7 +58,7 @@ class AllenatoreWindow(QMainWindow):
         root = QVBoxLayout(central)
 
         top_bar = QHBoxLayout()
-        lbl_user = QLabel(f"Allenatore autenticato: {f"{self._allenatore.getNome()} {self._allenatore.getCognome()}"}", self)
+        lbl_user = QLabel(f"Allenatore autenticato: {nome_completo}", self)
         lbl_user.setStyleSheet("font-weight: bold;")
         btn_aggiorna = QPushButton("Aggiorna Dati", self)
         btn_aggiorna.clicked.connect(self.aggiorna_tutto)
@@ -78,12 +81,14 @@ class AllenatoreWindow(QMainWindow):
 
         self.aggiorna_tutto()
 
+    # Termina la sessione autenticata e ritorna alla schermata di login.
     def _esegui_logout(self) -> None:
         self._servizi.autenticazione.chiudiSessione()
         self._on_logout()
 
     # --- Tab 1: I Miei Turni (RF18) ---
 
+    # Costruisce la scheda in sola lettura dei turni settimanali assegnati all'allenatore.
     def _build_tab_turni(self) -> QWidget:
         w = QWidget(self)
         layout = QVBoxLayout(w)
@@ -94,6 +99,7 @@ class AllenatoreWindow(QMainWindow):
         layout.addWidget(self._tab_turni)
         return w
 
+    # Carica dal servizio i turni settimanali dell'allenatore corrente.
     def _aggiorna_turni(self) -> None:
         self._turni = self._servizi.corsiTurni.elencaTurniAllenatore(self._allenatore.getId())
         self._tab_turni.setRowCount(len(self._turni))
@@ -105,6 +111,7 @@ class AllenatoreWindow(QMainWindow):
 
     # --- Tab 2: Calendario Corsi (RF13) ---
 
+    # Costruisce la scheda del calendario corsi filtrabile per intervallo di date (RF13).
     def _build_tab_calendario(self) -> QWidget:
         w = QWidget(self)
         layout = QVBoxLayout(w)
@@ -130,6 +137,7 @@ class AllenatoreWindow(QMainWindow):
         layout.addWidget(self._tab_lezioni)
         return w
 
+    # Aggiorna la tabella delle lezioni nel periodo selezionato mostrando i posti residui.
     def _aggiorna_calendario(self) -> None:
         inizio = self._cal_inizio.date().toPyDate()
         fine = self._cal_fine.date().toPyDate()
@@ -149,6 +157,7 @@ class AllenatoreWindow(QMainWindow):
 
     # --- Tab 3: Schede di Allenamento (RF16) ---
 
+    # Costruisce la scheda per creare o aggiornare il programma di allenamento dei clienti (RF16).
     def _build_tab_schede(self) -> QWidget:
         w = QWidget(self)
         layout = QVBoxLayout(w)
@@ -174,6 +183,7 @@ class AllenatoreWindow(QMainWindow):
         layout.addLayout(row_btn)
         return w
 
+    # Ricarica l'elenco dei clienti nel menu' a discesa e mostra la scheda del cliente selezionato.
     def _aggiorna_lista_clienti(self) -> None:
         self._clienti = self._servizi.anagrafica.elencaClienti()
         self._cmb_cliente.blockSignals(True)
@@ -183,6 +193,7 @@ class AllenatoreWindow(QMainWindow):
         self._cmb_cliente.blockSignals(False)
         self._carica_scheda_cliente()
 
+    # Carica durata ed esercizi della scheda attiva del cliente selezionato.
     def _carica_scheda_cliente(self) -> None:
         idx = self._cmb_cliente.currentIndex()
         if idx < 0 or idx >= len(self._clienti):
@@ -197,6 +208,7 @@ class AllenatoreWindow(QMainWindow):
             self._spin_durata.setValue(scheda.getDurataSettimane())
             self._txt_esercizi.setPlainText(scheda.getEsercizi())
 
+    # Valida e salva la scheda di allenamento associata al cliente selezionato (UC16).
     def _salva_scheda(self) -> None:
         idx = self._cmb_cliente.currentIndex()
         if idx < 0 or idx >= len(self._clienti):
@@ -214,6 +226,7 @@ class AllenatoreWindow(QMainWindow):
         except Exception as exc:
             QMessageBox.warning(self, "Dati non validi", str(exc))
 
+    # Ricarica tutte le viste dell'area allenatore.
     def aggiorna_tutto(self) -> None:
         self._aggiorna_turni()
         self._aggiorna_calendario()

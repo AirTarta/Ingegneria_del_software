@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import os
 from typing import Optional
 
+from PyQt6.QtCore import Qt
+from PyQt6.QtGui import QPixmap
 from PyQt6.QtWidgets import (
     QFileDialog,
     QFormLayout,
@@ -22,7 +25,20 @@ from app.utente.models import Allenatore, Cliente, DocumentoCliente
 from main import ContenitoreServizi
 
 
+# Deduce un'estensione file appropriata dai magic byte del documento salvato in SQLite.
+def _estensione_da_contenuto(dati: bytes) -> str:
+    if dati.startswith(b"%PDF"):
+        return ".pdf"
+    if dati.startswith(b"\x89PNG\r\n\x1a\n"):
+        return ".png"
+    if dati.startswith(b"\xff\xd8\xff"):
+        return ".jpg"
+    return ".bin"
+
+
+# Widget riutilizzabile nelle finestre di tutti i ruoli per consultare il proprio profilo (RF4).
 class ProfiloWidget(QWidget):
+    # Inizializza il widget profilo caricando i dati anagrafici e l'eventuale foto profilo.
     def __init__(self, servizi: ContenitoreServizi, parent: Optional[QWidget] = None) -> None:
         super().__init__(parent)
         self._servizi = servizi
@@ -30,7 +46,8 @@ class ProfiloWidget(QWidget):
 
         layout = QVBoxLayout(self)
         box = QGroupBox("Dati Personali", self)
-        form = QFormLayout(box)
+        box_layout = QHBoxLayout(box)
+        form = QFormLayout()
 
         self._lbl_nome = QLabel(self)
         self._lbl_email = QLabel(self)
@@ -46,6 +63,14 @@ class ProfiloWidget(QWidget):
         form.addRow("Ruolo:", self._lbl_ruolo)
         form.addRow("Data Registrazione:", self._lbl_reg)
         form.addRow(self._lbl_extra_label, self._lbl_extra_val)
+        box_layout.addLayout(form, stretch=1)
+
+        # Anteprima grafica della fotografia del cliente quando il percorso punta a un'immagine valida.
+        self._lbl_foto_preview = QLabel(box)
+        self._lbl_foto_preview.setFixedSize(104, 104)
+        self._lbl_foto_preview.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._lbl_foto_preview.setVisible(False)
+        box_layout.addWidget(self._lbl_foto_preview)
         layout.addWidget(box)
 
         self._box_docs = QGroupBox("Documenti e Certificati Collegati", self)
@@ -66,6 +91,7 @@ class ProfiloWidget(QWidget):
         layout.addWidget(self._box_docs)
         self.aggiorna()
 
+    # Ricarica i dati anagrafici, l'eventuale foto e la tabella documenti dell'utente autenticato.
     def aggiorna(self) -> None:
         u = self._servizi.autenticazione.getUtilizzatoreCorrente()
         if u is None:
@@ -79,10 +105,30 @@ class ProfiloWidget(QWidget):
         if isinstance(u, Allenatore):
             self._lbl_extra_label.setText("Qualifica:")
             self._lbl_extra_val.setText(u.getQualifica())
+            self._lbl_foto_preview.setVisible(False)
             self._box_docs.setVisible(False)
         elif isinstance(u, Cliente):
+            percorso_foto = u.getPercorsoFotografia()
             self._lbl_extra_label.setText("Fotografia:")
-            self._lbl_extra_val.setText(u.getPercorsoFotografia() or "Nessuna fotografia impostata")
+            self._lbl_extra_val.setText(percorso_foto or "Nessuna fotografia impostata")
+            # Carica la miniatura se il file immagine esiste ed e' leggibile da Qt.
+            if percorso_foto and os.path.isfile(percorso_foto):
+                pixmap = QPixmap(percorso_foto)
+                if not pixmap.isNull():
+                    self._lbl_foto_preview.setPixmap(
+                        pixmap.scaled(
+                            96,
+                            96,
+                            Qt.AspectRatioMode.KeepAspectRatio,
+                            Qt.TransformationMode.SmoothTransformation,
+                        )
+                    )
+                    self._lbl_foto_preview.setVisible(True)
+                else:
+                    self._lbl_foto_preview.setVisible(False)
+            else:
+                self._lbl_foto_preview.setVisible(False)
+
             self._box_docs.setVisible(True)
             self._documenti = self._servizi.anagrafica.elencaDocumentiCliente(u.getId())
             self._tab_docs.setRowCount(len(self._documenti))
@@ -96,19 +142,25 @@ class ProfiloWidget(QWidget):
         else:
             self._lbl_extra_label.setText("")
             self._lbl_extra_val.setText("")
+            self._lbl_foto_preview.setVisible(False)
             self._box_docs.setVisible(False)
 
+    # Esporta su disco il contenuto binario del documento selezionato con estensione coerente.
     def _esporta_documento(self) -> None:
         row = self._tab_docs.currentRow()
         if row < 0 or row >= len(self._documenti):
             QMessageBox.information(self, "Selezione", "Selezionare un documento dalla tabella.")
             return
         doc = self._documenti[row]
+        ext = _estensione_da_contenuto(doc.getContenuto())
         percorso, _ = QFileDialog.getSaveFileName(
-            self, "Salva Documento", f"documento_{doc.getId()}.bin"
+            self, "Salva Documento", f"documento_{doc.getId()}{ext}"
         )
         if not percorso:
             return
-        with open(percorso, "wb") as f:
-            f.write(doc.getContenuto())
-        QMessageBox.information(self, "Esportazione completata", f"Documento salvato in {percorso}")
+        try:
+            with open(percorso, "wb") as f:
+                f.write(doc.getContenuto())
+            QMessageBox.information(self, "Esportazione completata", f"Documento salvato in {percorso}")
+        except OSError as exc:
+            QMessageBox.critical(self, "Errore salvataggio", f"Impossibile salvare il file: {exc}")

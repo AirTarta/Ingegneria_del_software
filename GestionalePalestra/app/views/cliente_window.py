@@ -37,7 +37,9 @@ from app.views.ricevuta_dialog import RicevutaDialog
 from main import ContenitoreServizi
 
 
+# Dashboard del Cliente con calendario corsi, prenotazioni, scheda, abbonamento, pagamenti, avvisi e profilo.
 class ClienteWindow(QMainWindow):
+    # Inizializza la finestra del cliente autenticato e carica tutte le schede dell'area personale.
     def __init__(
         self,
         servizi: ContenitoreServizi,
@@ -56,7 +58,8 @@ class ClienteWindow(QMainWindow):
         self._pagamenti: list[Pagamento] = []
         self._avvisi: list[Avviso] = []
 
-        self.setWindowTitle(f"Gestionale Palestra - Area Cliente ({f"{self._cliente.getNome()} {self._cliente.getCognome()}"})")
+        nome_completo = f"{self._cliente.getNome()} {self._cliente.getCognome()}"
+        self.setWindowTitle(f"Gestionale Palestra - Area Cliente ({nome_completo})")
         self.resize(980, 680)
 
         central = QWidget(self)
@@ -64,7 +67,7 @@ class ClienteWindow(QMainWindow):
         root = QVBoxLayout(central)
 
         top_bar = QHBoxLayout()
-        lbl_user = QLabel(f"Cliente autenticato: {f"{self._cliente.getNome()} {self._cliente.getCognome()}"}", self)
+        lbl_user = QLabel(f"Cliente autenticato: {nome_completo}", self)
         lbl_user.setStyleSheet("font-weight: bold;")
         btn_aggiorna = QPushButton("Aggiorna Dati", self)
         btn_aggiorna.clicked.connect(self.aggiorna_tutto)
@@ -89,12 +92,14 @@ class ClienteWindow(QMainWindow):
 
         self.aggiorna_tutto()
 
+    # Chiude la sessione corrente e ritorna alla schermata di accesso.
     def _esegui_logout(self) -> None:
         self._servizi.autenticazione.chiudiSessione()
         self._on_logout()
 
     # --- Tab 1: Calendario e Prenotazioni (RF13, RF14, RF15) ---
 
+    # Costruisce la scheda con calendario lezioni disponibili e tabella delle prenotazioni del cliente (RF13-RF15).
     def _build_tab_calendario(self) -> QWidget:
         w = QWidget(self)
         layout = QVBoxLayout(w)
@@ -142,6 +147,7 @@ class ClienteWindow(QMainWindow):
         layout.addWidget(box_pren)
         return w
 
+    # Ricarica le lezioni nell'intervallo selezionato e lo storico delle prenotazioni del cliente.
     def _aggiorna_calendario(self) -> None:
         inizio = self._cal_inizio.date().toPyDate()
         fine = self._cal_fine.date().toPyDate()
@@ -170,6 +176,7 @@ class ClienteWindow(QMainWindow):
             self._tab_prenotazioni.setItem(idx, 3, QTableWidgetItem(pren.getDataPrenotazione().strftime("%d/%m/%Y")))
             self._tab_prenotazioni.setItem(idx, 4, QTableWidgetItem(pren.getStato().value))
 
+    # Invia la richiesta di prenotazione per la lezione selezionata nel calendario (UC14).
     def _prenota_lezione(self) -> None:
         row = self._tab_lezioni.currentRow()
         if row < 0 or row >= len(self._lezioni):
@@ -182,6 +189,7 @@ class ClienteWindow(QMainWindow):
         except Exception as exc:
             QMessageBox.warning(self, "Prenotazione non riuscita", str(exc))
 
+    # Annulla la prenotazione confermata selezionata liberando il posto nella lezione (UC15).
     def _disdici_prenotazione(self) -> None:
         row = self._tab_prenotazioni.currentRow()
         if row < 0 or row >= len(self._prenotazioni):
@@ -200,6 +208,7 @@ class ClienteWindow(QMainWindow):
 
     # --- Tab 2: Scheda di Allenamento (RF17) ---
 
+    # Costruisce la scheda in sola lettura per consultare il programma di allenamento assegnato (RF17).
     def _build_tab_scheda(self) -> QWidget:
         w = QWidget(self)
         layout = QVBoxLayout(w)
@@ -217,6 +226,7 @@ class ClienteWindow(QMainWindow):
         layout.addWidget(self._txt_scheda_esercizi)
         return w
 
+    # Carica e mostra i dettagli e gli esercizi della scheda attiva del cliente.
     def _aggiorna_scheda(self) -> None:
         scheda = self._servizi.schede.consultaScheda(self._cliente.getId())
         if scheda is None:
@@ -232,6 +242,7 @@ class ClienteWindow(QMainWindow):
 
     # --- Tab 3: Abbonamento e Certificato (RF11) ---
 
+    # Costruisce la scheda riepilogativa di abbonamenti e stato del certificato medico (RF11).
     def _build_tab_abbonamento(self) -> QWidget:
         w = QWidget(self)
         layout = QVBoxLayout(w)
@@ -246,6 +257,7 @@ class ClienteWindow(QMainWindow):
         layout.addWidget(self._tab_abbonamenti)
         return w
 
+    # Aggiorna l'indicatore del certificato medico e la tabella degli abbonamenti del cliente.
     def _aggiorna_abbonamenti(self) -> None:
         scad_cert = self._servizi.anagrafica.leggiScadenzaCertificato(self._cliente.getId())
         if scad_cert is None:
@@ -266,6 +278,7 @@ class ClienteWindow(QMainWindow):
 
     # --- Tab 4: Pagamenti e Ricevute (RF8, RF12, RF19) ---
 
+    # Costruisce la scheda con lo storico pagamenti e i comandi di pagamento e ricevuta (RF8, RF12, RF19).
     def _build_tab_pagamenti(self) -> QWidget:
         w = QWidget(self)
         layout = QVBoxLayout(w)
@@ -287,6 +300,7 @@ class ClienteWindow(QMainWindow):
         layout.addWidget(self._tab_pagamenti)
         return w
 
+    # Ricarica lo storico cronologico dei pagamenti del cliente autenticato.
     def _aggiorna_pagamenti(self) -> None:
         self._pagamenti = self._servizi.pagamenti.storicoCronologico(self._cliente.getId())
         self._tab_pagamenti.setRowCount(len(self._pagamenti))
@@ -298,10 +312,18 @@ class ClienteWindow(QMainWindow):
             self._tab_pagamenti.setItem(idx, 4, QTableWidgetItem(f"{p.getImporto():.2f}"))
             self._tab_pagamenti.setItem(idx, 5, QTableWidgetItem(p.getEsito().value))
 
+    # Apre il modulo di pagamento mantenendo i dati inseriti in caso di errore di validazione (RF12, UC12).
     def _apri_registra_pagamento(self) -> None:
         dlg = QDialog(self)
         dlg.setWindowTitle("Effettua Pagamento")
         form = QFormLayout(dlg)
+        cmb_abb = QComboBox(dlg)
+        cmb_abb.addItem("Nessun abbonamento specifico", None)
+        for abb in self._servizi.abbonamenti.cercaAbbonamenti(self._cliente.getId()):
+            cmb_abb.addItem(
+                f"#{abb.getId()} - {abb.getTipologia().getNomeTipologia()} ({abb.getStato().value})",
+                abb.getId(),
+            )
         spin_imp = QDoubleSpinBox(dlg)
         spin_imp.setRange(0.01, 100000.0)
         spin_imp.setDecimals(2)
@@ -310,21 +332,26 @@ class ClienteWindow(QMainWindow):
         cmb_met.addItems(["Carta", "Bonifico", "Contanti"])
         txt_cau = QLineEdit(dlg)
         btn_ok = QPushButton("Conferma Pagamento", dlg)
+        form.addRow("Abbonamento:", cmb_abb)
         form.addRow("Importo (EUR):", spin_imp)
         form.addRow("Metodo:", cmb_met)
         form.addRow("Causale:", txt_cau)
         form.addRow(btn_ok)
 
+        # Valida e registra il pagamento lasciando aperto il dialogo in caso di errore.
         def _salva() -> None:
             try:
-                self._servizi.pagamenti.registraPagamento({
+                dati = {
                     "idCliente": self._cliente.getId(),
                     "importo": spin_imp.value(),
                     "metodoPagamento": cmb_met.currentText(),
                     "causale": txt_cau.text(),
                     "dataPagamento": date.today(),
                     "esito": StatoPagamento.COMPLETATO,
-                })
+                }
+                if cmb_abb.currentData() is not None:
+                    dati["idAbbonamento"] = int(cmb_abb.currentData())
+                self._servizi.pagamenti.registraPagamento(dati)
                 dlg.accept()
             except Exception as exc:
                 QMessageBox.warning(dlg, "Dati non validi", str(exc))
@@ -333,6 +360,7 @@ class ClienteWindow(QMainWindow):
         if dlg.exec() == QDialog.DialogCode.Accepted:
             self._aggiorna_pagamenti()
 
+    # Genera e visualizza la ricevuta PDF del pagamento selezionato (UC8).
     def _apri_ricevuta(self) -> None:
         row = self._tab_pagamenti.currentRow()
         if row < 0 or row >= len(self._pagamenti):
@@ -346,6 +374,7 @@ class ClienteWindow(QMainWindow):
 
     # --- Tab 5: Avvisi (RF22) ---
 
+    # Costruisce la scheda con l'elenco degli avvisi automatici ricevuti dal cliente (RF22).
     def _build_tab_avvisi(self) -> QWidget:
         w = QWidget(self)
         layout = QVBoxLayout(w)
@@ -364,6 +393,7 @@ class ClienteWindow(QMainWindow):
         layout.addLayout(row_btn)
         return w
 
+    # Ricarica gli avvisi di scadenza e promemoria indirizzati al cliente.
     def _aggiorna_avvisi(self) -> None:
         self._avvisi = self._servizi.scadenze.elencaAvvisiCliente(self._cliente.getId())
         self._tab_avvisi.setRowCount(len(self._avvisi))
@@ -374,6 +404,7 @@ class ClienteWindow(QMainWindow):
             self._tab_avvisi.setItem(idx, 3, QTableWidgetItem(avv.getMessaggio()))
             self._tab_avvisi.setItem(idx, 4, QTableWidgetItem("Letto" if avv.getStatoLettura() else "Da leggere"))
 
+    # Marca come letto l'avviso selezionato nella tabella.
     def _segna_avviso_letto(self) -> None:
         row = self._tab_avvisi.currentRow()
         if row < 0 or row >= len(self._avvisi):
@@ -382,6 +413,7 @@ class ClienteWindow(QMainWindow):
         self._servizi.scadenze.segnaAvvisoLetto(self._avvisi[row])
         self._aggiorna_avvisi()
 
+    # Sincronizza tutti i dati visualizzati nelle schede dell'area cliente.
     def aggiorna_tutto(self) -> None:
         self._aggiorna_calendario()
         self._aggiorna_scheda()

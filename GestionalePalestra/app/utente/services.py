@@ -88,6 +88,7 @@ class GestoreAutenticazione(IAutenticazione):
     def getAccountCorrente(self) -> Optional[Account]:
         return self._accountCorrente
 
+    # Restituisce l'utilizzatore autenticato nella sessione corrente, o None se non loggato.
     def getUtilizzatoreCorrente(self) -> Optional[Utilizzatore]:
         return self._utilizzatoreCorrente
 
@@ -116,16 +117,20 @@ class GestoreAnagrafica(IAnagrafica, IConsultazioneProfili, ICertificati):
         self._scadenzeAbbonamenti: Optional[IScadenzeAbbonamenti] = scadenzeAbbonamenti
         self._autenticazione: Optional[GestoreAutenticazione] = autenticazione
 
+    # Collega la porta IScadenzeAbbonamenti usata alla registrazione del certificato medico (RF21).
     def setScadenzeAbbonamenti(self, scadenzeAbbonamenti: IScadenzeAbbonamenti) -> None:
         self._scadenzeAbbonamenti = scadenzeAbbonamenti
 
+    # Collega il gestore autenticazione per il controllo dei permessi di ruolo.
     def setAutenticazione(self, autenticazione: GestoreAutenticazione) -> None:
         self._autenticazione = autenticazione
 
+    # Verifica che l'utente autenticato abbia il ruolo di Amministratore.
     def _verifica_admin(self) -> None:
         if self._autenticazione is not None:
             self._autenticazione.verificaRuolo(RuoloUtente.AMMINISTRATORE)
 
+    # Consente l'accesso ai dati di un cliente solo a staff autorizzato o al cliente stesso (RF4).
     def _verifica_accesso_cliente(self, idCliente: int) -> None:
         if self._autenticazione is not None:
             u = self._autenticazione.verificaRuolo(
@@ -155,6 +160,7 @@ class GestoreAnagrafica(IAnagrafica, IConsultazioneProfili, ICertificati):
             raise LookupError(f"Cliente con id {idCliente} non trovato.")
         return cliente
 
+    # RF2. Restituisce l'elenco completo dei clienti registrati (accessibile ad amministratori e allenatori).
     def elencaClienti(self) -> list[Cliente]:
         if self._autenticazione is not None:
             self._autenticazione.verificaRuolo(RuoloUtente.AMMINISTRATORE, RuoloUtente.ALLENATORE)
@@ -180,6 +186,7 @@ class GestoreAnagrafica(IAnagrafica, IConsultazioneProfili, ICertificati):
             raise LookupError(f"Allenatore con id {idAllenatore} non trovato.")
         return allenatore
 
+    # RF3. Restituisce l'elenco completo degli allenatori registrati.
     def elencaAllenatori(self) -> list[Allenatore]:
         if self._autenticazione is not None:
             self._autenticazione.verificaRuolo()

@@ -29,6 +29,7 @@ if TYPE_CHECKING:
 # Gestisce catalogo corsi, calendario lezioni e turni degli allenatori (RF6, RF7, RF13, RF18).
 class GestoreCorsiTurni(ICorsiTurni):
 
+    # Inizializza il gestore con archivio, porta IConsultazioneProfili e autenticazione.
     def __init__(
         self,
         archivio: IArchivio,
@@ -41,28 +42,48 @@ class GestoreCorsiTurni(ICorsiTurni):
         self._consultazioneProfili: Optional[IConsultazioneProfili] = consultazioneProfili
         self._autenticazione: Optional[GestoreAutenticazione] = autenticazione
 
+    # Inietta la porta di consultazione profili del package Utente.
     def setConsultazioneProfili(self, consultazioneProfili: IConsultazioneProfili) -> None:
         self._consultazioneProfili = consultazioneProfili
 
+    # Inietta il gestore autenticazione per il controllo dei permessi.
     def setAutenticazione(self, autenticazione: GestoreAutenticazione) -> None:
         self._autenticazione = autenticazione
 
+    # Verifica che la sessione corrente appartenga a un Amministratore.
     def _verifica_admin(self) -> None:
         if self._autenticazione is not None:
             self._autenticazione.verificaRuolo(RuoloUtente.AMMINISTRATORE)
 
+    # Crea o aggiorna un corso verificando l'esistenza dell'allenatore e la coerenza della capienza (RF6).
     def salvaCorso(self, corso: Corso, idAllenatore: int) -> Corso:
         self._verifica_admin()
         if not isinstance(corso, Corso):
             raise ValueError("E' richiesto un oggetto Corso valido.")
         if not isinstance(idAllenatore, int) or idAllenatore <= 0:
             raise ValueError("L'identificativo dell'allenatore deve essere un intero positivo.")
-        allenatore = self._archivio.trovaAllenatore(idAllenatore)
+        # Utilizza la porta IConsultazioneProfili quando iniettata (rispetto dei confini fra package).
+        allenatore = (
+            self._consultazioneProfili.consultaAllenatore(idAllenatore)
+            if self._consultazioneProfili is not None
+            else self._archivio.trovaAllenatore(idAllenatore)
+        )
         if allenatore is None:
             raise LookupError(f"Allenatore con id {idAllenatore} non trovato.")
+        # In aggiornamento verifica che nessuna lezione del corso superi la nuova capienza massima.
+        if corso.getId() > 0:
+            lezioni_esistenti = self._archivio.elencaLezioniNelPeriodo(date(1900, 1, 1), date(2100, 12, 31))
+            for lez in lezioni_esistenti:
+                if lez.getCorso().getId() == corso.getId() and lez.getPostiPrenotati() > corso.getCapienzaMassima():
+                    raise ValueError(
+                        f"Impossibile ridurre la capienza a {corso.getCapienzaMassima()}: "
+                        f"la lezione del {lez.getDataOra().strftime('%d/%m/%Y %H:%M')} ha gia' "
+                        f"{lez.getPostiPrenotati()} posti prenotati."
+                    )
         corso.setAllenatore(allenatore)
         return self._archivio.salvaCorso(corso)
 
+    # Recupera un corso per identificativo (RF6).
     def consultaCorso(self, idCorso: int) -> Corso:
         if self._autenticazione is not None:
             self._autenticazione.verificaRuolo()
@@ -73,23 +94,27 @@ class GestoreCorsiTurni(ICorsiTurni):
             raise LookupError(f"Corso con id {idCorso} non trovato.")
         return corso
 
+    # Restituisce l'elenco completo dei corsi configurati in palestra (RF6).
     def elencaCorsi(self) -> list[Corso]:
         if self._autenticazione is not None:
             self._autenticazione.verificaRuolo()
         return self._archivio.elencaCorsi()
 
+    # Elimina un corso e a cascata le relative lezioni (RF6).
     def eliminaCorso(self, idCorso: int) -> bool:
         self._verifica_admin()
         if not isinstance(idCorso, int) or idCorso <= 0:
             raise ValueError("L'identificativo del corso deve essere un intero positivo.")
         return self._archivio.eliminaCorso(idCorso)
 
+    # Pianifica o aggiorna una singola lezione in calendario (RF6).
     def salvaLezione(self, lezione: Lezione) -> Lezione:
         self._verifica_admin()
         if not isinstance(lezione, Lezione):
             raise ValueError("E' richiesto un oggetto Lezione valido.")
         return self._archivio.salvaLezione(lezione)
 
+    # Restituisce le lezioni programmate nell'intervallo di date richiesto (RF13).
     def consultaCalendario(self, inizio: date, fine: date) -> list[Lezione]:
         if self._autenticazione is not None:
             self._autenticazione.verificaRuolo()
@@ -97,13 +122,18 @@ class GestoreCorsiTurni(ICorsiTurni):
             raise ValueError("Intervallo di date del calendario non valido.")
         return self._archivio.elencaLezioniNelPeriodo(inizio, fine)
 
+    # Salva un turno settimanale controllando l'esistenza dell'allenatore e l'assenza di sovrapposizioni (RF7).
     def salvaTurno(self, idAllenatore: int, turno: Turno) -> Turno:
         self._verifica_admin()
         if not isinstance(idAllenatore, int) or idAllenatore <= 0:
             raise ValueError("L'identificativo dell'allenatore deve essere un intero positivo.")
         if not isinstance(turno, Turno) or not turno.orarioValido():
             raise ValueError("Il turno specificato non e' valido.")
-        allenatore = self._archivio.trovaAllenatore(idAllenatore)
+        allenatore = (
+            self._consultazioneProfili.consultaAllenatore(idAllenatore)
+            if self._consultazioneProfili is not None
+            else self._archivio.trovaAllenatore(idAllenatore)
+        )
         if allenatore is None:
             raise LookupError(f"Allenatore con id {idAllenatore} non trovato.")
 
@@ -127,6 +157,7 @@ class GestoreCorsiTurni(ICorsiTurni):
         turno_salvato.setId(turno.getId())
         return self._archivio.salvaTurno(turno_salvato)
 
+    # Recupera un singolo turno controllando che l'allenatore acceda solo ai propri (RF7, RF18).
     def consultaTurno(self, idTurno: int) -> Turno:
         if not isinstance(idTurno, int) or idTurno <= 0:
             raise ValueError("L'identificativo del turno deve essere un intero positivo.")
@@ -139,12 +170,14 @@ class GestoreCorsiTurni(ICorsiTurni):
                 raise PermissionError("Non puoi consultare i turni di un altro allenatore.")
         return turno
 
+    # Elimina un turno lavorativo esistente (RF7).
     def eliminaTurno(self, idTurno: int) -> bool:
         self._verifica_admin()
         if not isinstance(idTurno, int) or idTurno <= 0:
             raise ValueError("L'identificativo del turno deve essere un intero positivo.")
         return self._archivio.eliminaTurno(idTurno)
 
+    # Restituisce tutti i turni settimanali assegnati a un allenatore (RF7, RF18).
     def elencaTurniAllenatore(self, idAllenatore: int) -> list[Turno]:
         if not isinstance(idAllenatore, int) or idAllenatore <= 0:
             raise ValueError("L'identificativo dell'allenatore deve essere un intero positivo.")
@@ -158,6 +191,7 @@ class GestoreCorsiTurni(ICorsiTurni):
 # Gestisce prenotazioni e disdette alle lezioni con controllo anti-sovraffollamento (RF14, RF15).
 class GestorePrenotazioni(IPrenotazioni, IConsultazioneOccupazione):
 
+    # Inizializza il gestore prenotazioni con archivio e autenticazione opzionale.
     def __init__(
         self,
         archivio: IArchivio,
@@ -168,9 +202,11 @@ class GestorePrenotazioni(IPrenotazioni, IConsultazioneOccupazione):
         self._archivio: IArchivio = archivio
         self._autenticazione: Optional[GestoreAutenticazione] = autenticazione
 
+    # Inietta il gestore autenticazione per il controllo dei permessi.
     def setAutenticazione(self, autenticazione: GestoreAutenticazione) -> None:
         self._autenticazione = autenticazione
 
+    # Verifica se il cliente ha gia' una prenotazione confermata sulla lezione indicata.
     def esistePrenotazioneConfermata(self, idCliente: int, idLezione: int) -> bool:
         if not isinstance(idCliente, int) or idCliente <= 0:
             raise ValueError("L'identificativo del cliente deve essere un intero positivo.")
@@ -178,6 +214,7 @@ class GestorePrenotazioni(IPrenotazioni, IConsultazioneOccupazione):
             raise ValueError("L'identificativo della lezione deve essere un intero positivo.")
         return self._archivio.esistePrenotazioneConfermata(idCliente, idLezione)
 
+    # Registra atomicamente la prenotazione controllando duplicati e capienza massima (RF14, UC14).
     def prenotaLezione(self, idCliente: int, idLezione: int) -> Prenotazione:
         if not isinstance(idCliente, int) or idCliente <= 0:
             raise ValueError("L'identificativo del cliente deve essere un intero positivo.")
@@ -203,6 +240,7 @@ class GestorePrenotazioni(IPrenotazioni, IConsultazioneOccupazione):
             prenotazione = Prenotazione(cliente=cliente, lezione=lezione)
             return self._archivio.salvaPrenotazione(prenotazione)
 
+    # Annulla atomicamente una prenotazione confermata e libera un posto nella lezione (RF15, UC15).
     def disdiciPrenotazione(self, idPrenotazione: int) -> None:
         if not isinstance(idPrenotazione, int) or idPrenotazione <= 0:
             raise ValueError("L'identificativo della prenotazione deve essere un intero positivo.")
@@ -221,6 +259,7 @@ class GestorePrenotazioni(IPrenotazioni, IConsultazioneOccupazione):
             self._archivio.salvaLezione(lezione)
             self._archivio.salvaPrenotazione(pren)
 
+    # Restituisce tutte le prenotazioni effettuate da un cliente (RF14, RF15).
     def elencaPrenotazioniCliente(self, idCliente: int) -> list[Prenotazione]:
         if self._autenticazione is not None:
             u = self._autenticazione.verificaRuolo(RuoloUtente.CLIENTE, RuoloUtente.AMMINISTRATORE)
@@ -228,6 +267,7 @@ class GestorePrenotazioni(IPrenotazioni, IConsultazioneOccupazione):
                 raise PermissionError("Non puoi consultare le prenotazioni di un altro cliente.")
         return self._archivio.elencaPrenotazioniCliente(idCliente)  # type: ignore[attr-defined]
 
+    # Fornisce al package Sistema i dati di capienza e posti prenotati per le statistiche (RF20).
     def consultaOccupazione(self, inizio: date, fine: date) -> Mapping[int, Any]:
         if self._autenticazione is not None:
             self._autenticazione.verificaRuolo(RuoloUtente.AMMINISTRATORE)
@@ -248,6 +288,7 @@ class GestorePrenotazioni(IPrenotazioni, IConsultazioneOccupazione):
 # Gestisce creazione, modifica e consultazione delle schede di allenamento (RF16, RF17).
 class GestoreSchede(ISchede):
 
+    # Inizializza il gestore schede con archivio, consultazione profili e autenticazione.
     def __init__(
         self,
         archivio: IArchivio,
@@ -260,12 +301,15 @@ class GestoreSchede(ISchede):
         self._consultazioneProfili: Optional[IConsultazioneProfili] = consultazioneProfili
         self._autenticazione: Optional[GestoreAutenticazione] = autenticazione
 
+    # Inietta la porta di consultazione profili del package Utente.
     def setConsultazioneProfili(self, consultazioneProfili: IConsultazioneProfili) -> None:
         self._consultazioneProfili = consultazioneProfili
 
+    # Inietta il gestore autenticazione per il controllo dei permessi.
     def setAutenticazione(self, autenticazione: GestoreAutenticazione) -> None:
         self._autenticazione = autenticazione
 
+    # Crea una nuova scheda o aggiorna quella attiva del cliente (RF16, UC16).
     def creaOAggiornaScheda(
         self,
         idCliente: int,
@@ -316,6 +360,7 @@ class GestoreSchede(ISchede):
         )
         return self._archivio.salvaSchedaAllenamento(scheda)
 
+    # Restituisce la scheda di allenamento attiva del cliente se presente (RF17, UC17).
     def consultaScheda(self, idCliente: int) -> Optional[SchedaAllenamento]:
         if not isinstance(idCliente, int) or idCliente <= 0:
             raise ValueError("L'identificativo del cliente deve essere un intero positivo.")

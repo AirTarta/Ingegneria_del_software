@@ -142,6 +142,7 @@ def main() -> int:
     app = QApplication(sys.argv)
     app.setApplicationName("Gestionale Palestra")
 
+    # Controlla periodicamente il cambio giorno per la verifica scadenze (RF21/RF22) e il backup pianificato (RF23).
     def tick_manutenzione() -> None:
         nonlocal ultima_verifica, ultimo_backup_auto
         adesso = datetime.now()
@@ -166,6 +167,7 @@ def main() -> int:
 
     finestra_attiva: Optional[QMainWindow] = None
 
+    # Mostra la finestra di login (o configurazione primo avvio) e apre la dashboard del ruolo autenticato (RF1).
     def apri_sessione() -> None:
         nonlocal finestra_attiva
         dlg = LoginDialog(servizi)
@@ -177,6 +179,7 @@ def main() -> int:
             app.quit()
             return
 
+        # Chiude la finestra del ruolo corrente e riapre il dialogo di login.
         def on_logout() -> None:
             nonlocal finestra_attiva
             if finestra_attiva is not None:

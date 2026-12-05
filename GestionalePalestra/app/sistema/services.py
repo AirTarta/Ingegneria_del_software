@@ -8,7 +8,8 @@ from datetime import date, datetime, time
 from decimal import Decimal
 from typing import TYPE_CHECKING, Any, Mapping, Optional
 
-from app.amministrazione.models import StatoAbbonamento
+from app.amministrazione.models import StatoAbbonamento, StatoPagamento
+from app.attivita.models import StatoPrenotazione
 from app.interfaces.amministrazione_interfaces import (
     IConsultazioneIncassi,
     IScadenzeAbbonamenti,
@@ -27,6 +28,7 @@ if TYPE_CHECKING:
 # Gestisce la pianificazione automatica giornaliera, l'esecuzione e il ripristino dei backup (RF23).
 class GestoreBackup(IBackup):
 
+    # Inizializza la configurazione backup caricandola dall'archivio se gia' persistita (RF23).
     def __init__(
         self,
         percorsoDestinazione: str,
@@ -52,12 +54,15 @@ class GestoreBackup(IBackup):
                 self._orarioPianificato = cfg["orarioPianificato"]
                 self._automatico = bool(cfg["automatico"])
 
+    # Collega l'archivio SQLite per le operazioni di backup e ripristino.
     def setArchivio(self, archivio: IArchivio) -> None:
         self._archivio = archivio
 
+    # Collega il gestore autenticazione per riservare il backup all'Amministratore.
     def setAutenticazione(self, autenticazione: GestoreAutenticazione) -> None:
         self._autenticazione = autenticazione
 
+    # Verifica che la sessione corrente appartenga a un Amministratore.
     def _verifica_admin(self) -> None:
         if self._autenticazione is not None:
             self._autenticazione.verificaRuolo(RuoloUtente.AMMINISTRATORE)
@@ -94,7 +99,7 @@ class GestoreBackup(IBackup):
             self._archivio.salvaCopiaBackup(copia_fallita)
             raise
 
-    # RF23: verifica la copia selezionata ed esegue il ripristino esclusivo del database.
+    # RF23: verifica la copia selezionata, esegue il ripristino e riallinea la configurazione in memoria.
     def ripristinaCopia(self, copia: CopiaBackup) -> None:
         self._verifica_admin()
         if not isinstance(copia, CopiaBackup):
@@ -105,32 +110,45 @@ class GestoreBackup(IBackup):
             raise ValueError("Archivio non collegato al gestore backup.")
         sorgente = os.path.join(self._percorsoDestinazione, copia.getNomeFile())
         self._archivio.ripristinaBackupDatabase(sorgente)
+        # Ricarica dal database ripristinato percorso, orario e stato del backup automatico.
+        cfg = self._archivio.caricaConfigurazioneBackup()
+        if cfg is not None:
+            self._percorsoDestinazione = str(cfg["percorsoDestinazione"])
+            self._orarioPianificato = cfg["orarioPianificato"]
+            self._automatico = bool(cfg["automatico"])
 
+    # Restituisce lo storico delle copie di backup registrate nel database (RF23).
     def elencaCopie(self) -> list[CopiaBackup]:
         self._verifica_admin()
         if self._archivio is None:
             return []
         return self._archivio.elencaCopieBackup()
 
+    # Accessori (getter e setter) della configurazione di backup.
     def getAutomatico(self) -> bool:
         return self._automatico
 
+    # Restituisce l'orario giornaliero pianificato per il backup automatico.
     def getOrarioPianificato(self) -> time:
         return self._orarioPianificato
 
+    # Restituisce la cartella di destinazione delle copie di backup.
     def getPercorsoDestinazione(self) -> str:
         return self._percorsoDestinazione
 
+    # Abilita o disabilita l'esecuzione automatica del backup.
     def setAutomatico(self, automatico: bool) -> None:
         if not isinstance(automatico, bool):
             raise ValueError("Il flag di backup automatico deve essere un valore booleano.")
         self._automatico = automatico
 
+    # Aggiorna l'orario pianificato per il backup giornaliero.
     def setOrarioPianificato(self, orarioPianificato: time) -> None:
         if not isinstance(orarioPianificato, time):
             raise ValueError("L'orario pianificato del backup deve essere un oggetto time valido.")
         self._orarioPianificato = orarioPianificato
 
+    # Aggiorna la cartella di destinazione delle copie di backup.
     def setPercorsoDestinazione(self, percorsoDestinazione: str) -> None:
         if not isinstance(percorsoDestinazione, str) or not percorsoDestinazione.strip():
             raise ValueError("Il percorso di destinazione dei backup e' obbligatorio.")
@@ -143,6 +161,7 @@ class GestoreScadenze:
     PREAVVISO_CERTIFICATO_GIORNI = 14
     TOLLERANZA_SOSPESIONE_CERTIFICATO_GIORNI = 7
 
+    # Inizializza il gestore scadenze con archivio e porte verso Utente e Amministrazione.
     def __init__(
         self,
         archivio: IArchivio,
@@ -155,6 +174,7 @@ class GestoreScadenze:
         self._certificati: Optional[ICertificati] = certificati
         self._scadenzeAbbonamenti: Optional[IScadenzeAbbonamenti] = scadenzeAbbonamenti
 
+    # Collega le porte ICertificati e IScadenzeAbbonamenti richieste dal componente.
     def setCollaboratori(
         self,
         certificati: ICertificati,
@@ -188,6 +208,7 @@ class GestoreScadenze:
 
         creati = 0
 
+        # Crea e salva l'avviso solo se non esiste gia' un avviso identico emesso fino alla data corrente.
         def _crea_se_nuovo(tipo: TipoAvviso, oggetto: str, messaggio: str) -> None:
             nonlocal creati
             if not self._archivio.esisteAvvisoSimile(idCliente, tipo, oggetto, oggi):
@@ -196,44 +217,77 @@ class GestoreScadenze:
                 self._archivio.salvaAvviso(avv)
                 creati += 1
 
+        # 1) Avvisi certificato medico: 14 giorni prima della scadenza e al rilevamento della scadenza (RF22).
         cert = self._archivio.trovaUltimoCertificatoMedico(idCliente)
         scad_cert = cert.getDataScadenza() if cert is not None else None
         if scad_cert is not None:
+            scad_cert_str = scad_cert.strftime('%d/%m/%Y')
             giorni_cert = (scad_cert - oggi).days
             if 0 <= giorni_cert <= self.PREAVVISO_CERTIFICATO_GIORNI:
                 _crea_se_nuovo(
                     TipoAvviso.PROMEMORIA,
-                    "Certificato medico in scadenza",
-                    f"Il tuo certificato medico scadra' il {scad_cert.strftime('%d/%m/%Y')}. Ti invitiamo a rinnovarlo.",
+                    f"Certificato medico in scadenza ({scad_cert_str})",
+                    f"Il tuo certificato medico scadra' il {scad_cert_str}. Ti invitiamo a rinnovarlo.",
                 )
             elif oggi > scad_cert:
                 _crea_se_nuovo(
                     TipoAvviso.SCADENZA,
-                    "Certificato medico scaduto",
-                    f"Il tuo certificato medico e' scaduto il {scad_cert.strftime('%d/%m/%Y')}. Si prega di consegnare il rinnovo.",
+                    f"Certificato medico scaduto ({scad_cert_str})",
+                    f"Il tuo certificato medico e' scaduto il {scad_cert_str}. Si prega di consegnare il rinnovo.",
                 )
 
+        # 2) Avvisi abbonamenti in scadenza (entro 7 giorni) o scaduti (RF22).
         for abb in self._archivio.elencaAbbonamentiCliente(idCliente):
+            scad_abb_str = abb.getDataScadenza().strftime('%d/%m/%Y')
+            nome_tip = abb.getTipologia().getNomeTipologia()
             if abb.getStato() == StatoAbbonamento.ATTIVO:
                 giorni_abb = (abb.getDataScadenza() - oggi).days
                 if 0 <= giorni_abb <= 7:
                     _crea_se_nuovo(
                         TipoAvviso.PROMEMORIA,
-                        "Abbonamento in scadenza",
-                        f"Il tuo abbonamento {abb.getTipologia().getNomeTipologia()} scadra' il {abb.getDataScadenza().strftime('%d/%m/%Y')}.",
+                        f"Abbonamento in scadenza ({nome_tip} - {scad_abb_str})",
+                        f"Il tuo abbonamento {nome_tip} scadra' il {scad_abb_str}.",
                     )
             elif abb.getStato() == StatoAbbonamento.SCADUTO:
                 _crea_se_nuovo(
                     TipoAvviso.SCADENZA,
-                    "Abbonamento scaduto",
-                    f"Il tuo abbonamento {abb.getTipologia().getNomeTipologia()} e' scaduto il {abb.getDataScadenza().strftime('%d/%m/%Y')}.",
+                    f"Abbonamento scaduto ({nome_tip} - {scad_abb_str})",
+                    f"Il tuo abbonamento {nome_tip} e' scaduto il {scad_abb_str}.",
+                )
+
+        # 3) Promemoria lezioni prenotate confermate previste oggi o domani (RF22, UC22).
+        if hasattr(self._archivio, "elencaPrenotazioniCliente"):
+            for pren in self._archivio.elencaPrenotazioniCliente(idCliente):  # type: ignore[attr-defined]
+                if pren.getStato() != StatoPrenotazione.CONFERMATA:
+                    continue
+                lez = pren.getLezione()
+                giorni_lez = (lez.getDataOra().date() - oggi).days
+                if 0 <= giorni_lez <= 1:
+                    data_ora_str = lez.getDataOra().strftime('%d/%m/%Y %H:%M')
+                    nome_corso = lez.getCorso().getNomeCorso()
+                    _crea_se_nuovo(
+                        TipoAvviso.PROMEMORIA,
+                        f"Promemoria lezione: {nome_corso} ({data_ora_str})",
+                        f"Ricorda la tua prenotazione per il corso {nome_corso} del {data_ora_str}.",
+                    )
+
+        # 4) Solleciti di pagamento per transazioni in attesa o fallite (RF22, UC22).
+        for pag in self._archivio.elencaPagamenti(idCliente):
+            if pag.getEsito() in (StatoPagamento.IN_ATTESA, StatoPagamento.FALLITO):
+                data_pag_str = pag.getDataPagamento().strftime('%d/%m/%Y')
+                _crea_se_nuovo(
+                    TipoAvviso.PROMEMORIA,
+                    f"Sollecito pagamento #{pag.getId()} ({data_pag_str})",
+                    f"Il pagamento di EUR {pag.getImporto():.2f} ({pag.getCausale()}) risulta {pag.getEsito().value}. Si invita a regolarizzarlo.",
                 )
 
         return creati
 
+    # Restituisce gli avvisi destinati al cliente in ordine cronologico inverso (RF22).
     def elencaAvvisiCliente(self, idCliente: int) -> list[Avviso]:
         return self._archivio.elencaAvvisiCliente(idCliente)
 
+    # Marca un avviso come letto e aggiorna il relativo record su database (RF22).
     def segnaAvvisoLetto(self, avviso: Avviso) -> Avviso:
         avviso.segnaLetto()
         return self._archivio.salvaAvviso(avviso)
@@ -242,6 +296,7 @@ class GestoreScadenze:
 # Aggrega i dati operativi e contabili per i report mensili e l'occupazione dei corsi (RF20).
 class GestoreStatistiche(IStatistiche):
 
+    # Inizializza il gestore statistiche con le porte di consultazione incassi e occupazione.
     def __init__(
         self,
         archivio: Optional[IArchivio] = None,
@@ -254,6 +309,7 @@ class GestoreStatistiche(IStatistiche):
         self._consultazioneOccupazione: Optional[IConsultazioneOccupazione] = consultazioneOccupazione
         self._autenticazione: Optional[GestoreAutenticazione] = autenticazione
 
+    # Collega le porte di consultazione verso Amministrazione e Attivita'.
     def setCollaboratori(
         self,
         consultazioneIncassi: IConsultazioneIncassi,
@@ -262,13 +318,16 @@ class GestoreStatistiche(IStatistiche):
         self._consultazioneIncassi = consultazioneIncassi
         self._consultazioneOccupazione = consultazioneOccupazione
 
+    # Collega il gestore autenticazione per riservare i report all'Amministratore.
     def setAutenticazione(self, autenticazione: GestoreAutenticazione) -> None:
         self._autenticazione = autenticazione
 
+    # Verifica che la sessione corrente appartenga a un Amministratore.
     def _verifica_admin(self) -> None:
         if self._autenticazione is not None:
             self._autenticazione.verificaRuolo(RuoloUtente.AMMINISTRATORE)
 
+    # Calcola il totale degli incassi confermati nel mese e anno indicati (RF20, UC20).
     def reportIncassiMensili(self, anno: int, mese: int) -> Decimal:
         self._verifica_admin()
         if not isinstance(anno, int) or isinstance(anno, bool) or anno < 2000 or anno > 9999:
@@ -290,6 +349,7 @@ class GestoreStatistiche(IStatistiche):
                 totale += Decimal(f"{pag.getImporto():.2f}")
         return totale
 
+    # Calcola lezioni totali, posti e tasso medio di occupazione nell'intervallo richiesto (RF20, UC20).
     def statisticheOccupazione(self, inizio: date, fine: date) -> Mapping[str, Any]:
         self._verifica_admin()
         if not isinstance(inizio, date) or not isinstance(fine, date) or fine < inizio:
