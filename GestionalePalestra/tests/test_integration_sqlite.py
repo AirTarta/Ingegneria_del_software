@@ -8,7 +8,7 @@ import unittest
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 
-from app.amministrazione.models import StatoAbbonamento, StatoPagamento
+from app.amministrazione.models import Sospensione, StatoAbbonamento, StatoPagamento
 from app.attivita.models import Corso, GiornoSettimana, Lezione, StatoPrenotazione, Turno
 from app.persistence.archivio_sqlite import ArchivioSQLite
 from app.sistema.models import TipoAvviso
@@ -368,6 +368,90 @@ class TestIntegrazioneSQLite(unittest.TestCase):
         acc = Account.creaDaPasswordInChiaro("fantasma", "Pass1234!")
         with self.assertRaises(ValueError):
             self.archivio.salvaAccount(99999, acc)
+
+    # Verifica unicita' email case-insensitive, tutela pagamenti storici e blocco eliminazione corso prenotato.
+    def test_regressione_unicita_email_e_tutela_storico_pagamenti_corsi(self) -> None:
+        cliente, allenatore = self._setup_admin_e_utenti()
+
+        # Email duplicata (anche con maiuscole diverse) rifiutata con messaggio in italiano.
+        with self.assertRaises(ValueError) as ctx_email:
+            self.servizi.anagrafica.salvaCliente(
+                Cliente("Altro", "Utente", "MARIO@PALESTRA.IT", "3337778888")
+            )
+        self.assertIn("email", str(ctx_email.exception).lower())
+
+        # Eliminazione corso bloccata finche' esistono lezioni con prenotazioni confermate.
+        corso = self.servizi.corsiTurni.salvaCorso(Corso(allenatore, "Pilates", "Posturale", 8), allenatore.getId())
+        lez = self.servizi.corsiTurni.salvaLezione(Lezione(corso, datetime(2026, 7, 10, 10, 0)))
+        pren = self.servizi.prenotazioni.prenotaLezione(cliente.getId(), lez.getId())
+        with self.assertRaises(ValueError) as ctx_corso:
+            self.servizi.corsiTurni.eliminaCorso(corso.getId())
+        self.assertIn("prenotazioni", str(ctx_corso.exception).lower())
+
+        # Dopo la disdetta il corso puo' essere eliminato regolarmente.
+        self.servizi.prenotazioni.disdiciPrenotazione(pren.getId())
+        self.assertTrue(self.servizi.corsiTurni.eliminaCorso(corso.getId()))
+
+        # Un cliente con pagamenti registrati non puo' essere eliminato per preservare lo storico contabile.
+        self.servizi.pagamenti.registraPagamento({
+            "idCliente": cliente.getId(),
+            "importo": 60.0,
+            "metodoPagamento": "Carta",
+            "causale": "Abbonamento Luglio",
+            "dataPagamento": date(2026, 7, 1),
+            "esito": StatoPagamento.COMPLETATO,
+        })
+        with self.assertRaises(ValueError) as ctx_pag:
+            self.servizi.anagrafica.eliminaProfilo(cliente.getId())
+        self.assertIn("pagamenti", str(ctx_pag.exception).lower())
+
+    # Verifica rifiuto sospensioni manuali sovrapposte e rimozione blocco medico anche con sospensioni piu' recenti.
+    def test_regressione_sospensioni_sovrapposte_e_ripristino_blocco_medico(self) -> None:
+        cliente, _ = self._setup_admin_e_utenti()
+        oggi = date.today()
+        annuale = self.servizi.abbonamenti.creaTipologiaAbbonamento("Annuale", 365, 450.0)
+        abb = self.servizi.abbonamenti.attivaAbbonamento(cliente.getId(), annuale.getId(), oggi - timedelta(days=40))
+
+        # Prima sospensione manuale ormai conclusa e riattivata da aggiornaPerScadenze.
+        self.servizi.abbonamenti.sospendi(
+            abb.getId(), oggi - timedelta(days=20), oggi - timedelta(days=15), "Infortunio lieve"
+        )
+        self.servizi.abbonamenti.aggiornaPerScadenze(cliente.getId(), oggi, None)
+        abb_riattivato = self.servizi.abbonamenti.consultaAbbonamento(abb.getId())
+        assert abb_riattivato is not None
+        self.assertEqual(abb_riattivato.getStato(), StatoAbbonamento.ATTIVO)
+
+        # Una seconda sospensione manuale sovrapposta alla precedente viene rifiutata.
+        self.assertFalse(
+            self.servizi.abbonamenti.valutaIdoneitaEPeriodo(
+                abb.getId(), oggi - timedelta(days=18), oggi - timedelta(days=12)
+            )
+        )
+        with self.assertRaises(ValueError):
+            self.servizi.abbonamenti.sospendi(
+                abb.getId(), oggi - timedelta(days=18), oggi - timedelta(days=12), "Duplicato"
+            )
+
+        # Sospensione medica con dataInizio antecedente alla sospensione manuale conclusa (non in posizione [0]).
+        abb_sosp = self.servizi.abbonamenti.consultaAbbonamento(abb.getId())
+        assert abb_sosp is not None
+        abb_sosp.aggiornaStato(StatoAbbonamento.SOSPESO)
+        self.archivio.salvaAbbonamento(abb_sosp)
+        self.archivio.salvaSospensione(
+            Sospensione(
+                abbonamento=abb_sosp,
+                dataInizio=oggi - timedelta(days=30),
+                dataFine=oggi - timedelta(days=30),
+                causale=Sospensione.CAUSALE_CERTIFICATO_SCADUTO,
+            )
+        )
+
+        # Il caricamento di un nuovo certificato valido rimuove il blocco medico e riporta lo stato ad ATTIVO.
+        cert_valido = DocumentoCliente(cliente, "Certificato Medico", b"%PDF-1.4", oggi + timedelta(days=300))
+        self.servizi.anagrafica.registraCertificato(cliente.getId(), cert_valido)
+        abb_finale = self.servizi.abbonamenti.consultaAbbonamento(abb.getId())
+        assert abb_finale is not None
+        self.assertEqual(abb_finale.getStato(), StatoAbbonamento.ATTIVO)
 
 
 if __name__ == "__main__":

@@ -100,11 +100,14 @@ class GestoreCorsiTurni(ICorsiTurni):
             self._autenticazione.verificaRuolo()
         return self._archivio.elencaCorsi()
 
-    # Elimina un corso e a cascata le relative lezioni (RF6).
+    # Elimina un corso nel rispetto dei vincoli sulle lezioni con prenotazioni confermate (RF6).
     def eliminaCorso(self, idCorso: int) -> bool:
         self._verifica_admin()
         if not isinstance(idCorso, int) or idCorso <= 0:
             raise ValueError("L'identificativo del corso deve essere un intero positivo.")
+        for lez in self._archivio.elencaLezioniNelPeriodo(date.min, date.max):
+            if lez.getCorso().getId() == idCorso and lez.getPostiPrenotati() > 0:
+                raise ValueError("Impossibile eliminare il corso: esistono lezioni con prenotazioni confermate.")
         return self._archivio.eliminaCorso(idCorso)
 
     # Pianifica o aggiorna una singola lezione in calendario (RF6).
@@ -265,7 +268,7 @@ class GestorePrenotazioni(IPrenotazioni, IConsultazioneOccupazione):
             u = self._autenticazione.verificaRuolo(RuoloUtente.CLIENTE, RuoloUtente.AMMINISTRATORE)
             if u.getRuolo() == RuoloUtente.CLIENTE and u.getId() != idCliente:
                 raise PermissionError("Non puoi consultare le prenotazioni di un altro cliente.")
-        return self._archivio.elencaPrenotazioniCliente(idCliente)  # type: ignore[attr-defined]
+        return self._archivio.elencaPrenotazioniCliente(idCliente)
 
     # Fornisce al package Sistema i dati di capienza e posti prenotati per le statistiche (RF20).
     def consultaOccupazione(self, inizio: date, fine: date) -> Mapping[int, Any]:

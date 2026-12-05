@@ -32,7 +32,7 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from app.amministrazione.models import Abbonamento, Pagamento, TipologiaAbbonamento
+from app.amministrazione.models import Abbonamento, Pagamento, StatoPagamento, TipologiaAbbonamento
 from app.attivita.models import Corso, GiornoSettimana, Lezione, Turno
 from app.sistema.models import CopiaBackup
 from app.utente.models import Allenatore, Amministratore, Cliente, DocumentoCliente
@@ -1201,11 +1201,16 @@ class AdminWindow(QMainWindow):
         causale = QLineEdit("Quota abbonamento", dlg)
         data_p = QDateEdit(QDate.currentDate(), dlg)
         data_p.setCalendarPopup(True)
+        esito = QComboBox(dlg)
+        esito.addItem("Completato", StatoPagamento.COMPLETATO)
+        esito.addItem("In attesa", StatoPagamento.IN_ATTESA)
+        esito.addItem("Fallito", StatoPagamento.FALLITO)
         form.addRow("Cliente:", cmb_cli)
         form.addRow("Importo (EUR):", importo)
         form.addRow("Metodo:", metodo)
         form.addRow("Causale:", causale)
         form.addRow("Data:", data_p)
+        form.addRow("Esito:", esito)
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel, dlg)
         buttons.accepted.connect(dlg.accept)
         buttons.rejected.connect(dlg.reject)
@@ -1219,6 +1224,7 @@ class AdminWindow(QMainWindow):
                         "metodoPagamento": metodo.currentText(),
                         "causale": causale.text(),
                         "dataPagamento": data_p.date().toPyDate(),
+                        "esito": esito.currentData(),
                     }
                 )
                 self._aggiorna_pagamenti()

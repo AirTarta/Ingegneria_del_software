@@ -256,20 +256,19 @@ class GestoreScadenze:
                 )
 
         # 3) Promemoria lezioni prenotate confermate previste oggi o domani (RF22, UC22).
-        if hasattr(self._archivio, "elencaPrenotazioniCliente"):
-            for pren in self._archivio.elencaPrenotazioniCliente(idCliente):  # type: ignore[attr-defined]
-                if pren.getStato() != StatoPrenotazione.CONFERMATA:
-                    continue
-                lez = pren.getLezione()
-                giorni_lez = (lez.getDataOra().date() - oggi).days
-                if 0 <= giorni_lez <= 1:
-                    data_ora_str = lez.getDataOra().strftime('%d/%m/%Y %H:%M')
-                    nome_corso = lez.getCorso().getNomeCorso()
-                    _crea_se_nuovo(
-                        TipoAvviso.PROMEMORIA,
-                        f"Promemoria lezione: {nome_corso} ({data_ora_str})",
-                        f"Ricorda la tua prenotazione per il corso {nome_corso} del {data_ora_str}.",
-                    )
+        for pren in self._archivio.elencaPrenotazioniCliente(idCliente):
+            if pren.getStato() != StatoPrenotazione.CONFERMATA:
+                continue
+            lez = pren.getLezione()
+            giorni_lez = (lez.getDataOra().date() - oggi).days
+            if 0 <= giorni_lez <= 1:
+                data_ora_str = lez.getDataOra().strftime('%d/%m/%Y %H:%M')
+                nome_corso = lez.getCorso().getNomeCorso()
+                _crea_se_nuovo(
+                    TipoAvviso.PROMEMORIA,
+                    f"Promemoria lezione: {nome_corso} ({data_ora_str})",
+                    f"Ricorda la tua prenotazione per il corso {nome_corso} del {data_ora_str}.",
+                )
 
         # 4) Solleciti di pagamento per transazioni in attesa o fallite (RF22, UC22).
         for pag in self._archivio.elencaPagamenti(idCliente):
