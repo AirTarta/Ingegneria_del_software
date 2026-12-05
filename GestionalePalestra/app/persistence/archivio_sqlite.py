@@ -38,9 +38,11 @@ from app.utente.models import (
 )
 
 
+# Implementazione locale su SQLite dell'interfaccia IArchivio (RNF2, schema Cap. 5.5).
 class ArchivioSQLite(IArchivio):
     """Repository SQLite locale conforme al contratto IArchivio e allo schema E/R."""
 
+    # Apre il database SQLite sul percorso indicato e inizializza lo schema relazionale se assente.
     def __init__(self, percorso_db: str) -> None:
         if not isinstance(percorso_db, str) or not percorso_db.strip():
             raise ValueError("Il percorso del database SQLite e' obbligatorio.")
@@ -50,20 +52,24 @@ class ArchivioSQLite(IArchivio):
         self._tx_depth = 0
         self._inizializza_schema()
 
+    # Crea una connessione SQLite con row_factory dict-like e vincoli di chiave esterna attivi.
     def _apri_connessione(self) -> sqlite3.Connection:
         conn = sqlite3.connect(self._percorso_db, isolation_level=None)
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA foreign_keys = ON;")
         return conn
 
+    # Chiude la connessione aperta verso il database SQLite.
     def chiudi(self) -> None:
         if self._conn is not None:
             self._conn.close()
 
     @property
+    # Restituisce il percorso su disco del file database attivo.
     def percorso_db(self) -> str:
         return self._percorso_db
 
+    # Crea tutte le tabelle e gli indici del database gestionale in modo idempotente.
     def _inizializza_schema(self) -> None:
         with self._conn:
             self._conn.executescript(
@@ -205,6 +211,7 @@ class ArchivioSQLite(IArchivio):
     # --- Transazioni ---
 
     @contextmanager
+    # Gestore di contesto per transazioni atomiche annidabili con rollback automatico su errore (RNF2).
     def transazione(self) -> Iterator[None]:
         esterna = self._tx_depth == 0
         if esterna:
@@ -223,6 +230,7 @@ class ArchivioSQLite(IArchivio):
 
     # --- Helper di idratazione ---
 
+    # Ricostruisce l'istanza concreta Amministratore, Allenatore o Cliente da una riga SQLite.
     def _row_to_utilizzatore(self, row: sqlite3.Row) -> Utilizzatore:
         ruolo = RuoloUtente(row["ruolo"])
         if ruolo == RuoloUtente.AMMINISTRATORE:
@@ -259,6 +267,7 @@ class ArchivioSQLite(IArchivio):
             u.setAccount(Account(acc_row["username"], acc_row["passwordHash"]))
         return u
 
+    # Ricostruisce un oggetto DocumentoCliente da una riga della tabella DocumentoCliente.
     def _row_to_documento(self, row: sqlite3.Row, cliente: Cliente) -> DocumentoCliente:
         scad = date.fromisoformat(row["dataScadenza"]) if row["dataScadenza"] else None
         doc = DocumentoCliente(
@@ -271,6 +280,7 @@ class ArchivioSQLite(IArchivio):
         doc.setDataCaricamento(date.fromisoformat(row["dataCaricamento"]))
         return doc
 
+    # Ricostruisce un oggetto TipologiaAbbonamento da una riga SQLite.
     def _row_to_tipologia(self, row: sqlite3.Row) -> TipologiaAbbonamento:
         t = TipologiaAbbonamento(
             nomeTipologia=row["nomeTipologia"],
@@ -280,6 +290,7 @@ class ArchivioSQLite(IArchivio):
         t.setId(int(row["id"]))
         return t
 
+    # Ricostruisce un oggetto Abbonamento risolvendo cliente e tipologia collegati.
     def _row_to_abbonamento(self, row: sqlite3.Row) -> Abbonamento:
         cliente = self.trovaCliente(int(row["idCliente"]))
         tipologia = self.trovaTipologiaAbbonamento(int(row["idTipologia"]))
@@ -295,6 +306,7 @@ class ArchivioSQLite(IArchivio):
         abb.setStato(StatoAbbonamento(row["stato"]))
         return abb
 
+    # Ricostruisce un oggetto Corso caricando l'allenatore titolare.
     def _row_to_corso(self, row: sqlite3.Row) -> Corso:
         allenatore = self.trovaAllenatore(int(row["idAllenatore"]))
         if allenatore is None:
@@ -308,6 +320,7 @@ class ArchivioSQLite(IArchivio):
         corso.setId(int(row["id"]))
         return corso
 
+    # Ricostruisce un oggetto Lezione associato al proprio Corso.
     def _row_to_lezione(self, row: sqlite3.Row) -> Lezione:
         corso = self.trovaCorso(int(row["idCorso"]))
         if corso is None:
@@ -322,10 +335,12 @@ class ArchivioSQLite(IArchivio):
 
     # --- PACKAGE UTENTE ---
 
+    # Restituisce il numero totale di account registrati per rilevare il primo avvio (UC1).
     def contaAccount(self) -> int:
         row = self._conn.execute("SELECT COUNT(*) AS cnt FROM Account").fetchone()
         return int(row["cnt"]) if row else 0
 
+    # Cerca un account per username e restituisce l'istanza con hash salvato.
     def trovaAccountPerUsername(self, username: str) -> Optional[Account]:
         row = self._conn.execute(
             "SELECT username, passwordHash FROM Account WHERE username = ?",
@@ -335,6 +350,7 @@ class ArchivioSQLite(IArchivio):
             return None
         return Account(row["username"], row["passwordHash"])
 
+    # Recupera il profilo utilizzatore collegato a un dato username.
     def trovaUtilizzatorePerUsername(self, username: str) -> Optional[Utilizzatore]:
         row = self._conn.execute(
             """
@@ -349,69 +365,80 @@ class ArchivioSQLite(IArchivio):
             return None
         return self._row_to_utilizzatore(row)
 
+    # Inserisce o aggiorna un utilizzatore gestendo in italiano i vincoli di unicita' email (RNF5).
     def salvaUtilizzatore(self, utilizzatore: Utilizzatore) -> Utilizzatore:
         qualifica = utilizzatore.getQualifica() if isinstance(utilizzatore, Allenatore) else None
         foto = utilizzatore.getPercorsoFotografia() if isinstance(utilizzatore, Cliente) else ""
-        with self.transazione():
-            if utilizzatore.getId() == 0:
-                cur = self._conn.execute(
-                    """
-                    INSERT INTO Utilizzatore (nome, cognome, email, telefono, dataRegistrazione, ruolo, qualifica, percorsoFotografia)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-                    """,
-                    (
-                        utilizzatore.getNome(),
-                        utilizzatore.getCognome(),
-                        utilizzatore.getEmail(),
-                        utilizzatore.getTelefono(),
-                        utilizzatore.getDataRegistrazione().isoformat(),
-                        utilizzatore.getRuolo().value,
-                        qualifica,
-                        foto,
-                    ),
-                )
-                utilizzatore.setId(int(cur.lastrowid or 0))
-            else:
-                self._conn.execute(
-                    """
-                    UPDATE Utilizzatore
-                    SET nome = ?, cognome = ?, email = ?, telefono = ?, dataRegistrazione = ?, ruolo = ?, qualifica = ?, percorsoFotografia = ?
-                    WHERE id = ?
-                    """,
-                    (
-                        utilizzatore.getNome(),
-                        utilizzatore.getCognome(),
-                        utilizzatore.getEmail(),
-                        utilizzatore.getTelefono(),
-                        utilizzatore.getDataRegistrazione().isoformat(),
-                        utilizzatore.getRuolo().value,
-                        qualifica,
-                        foto,
-                        utilizzatore.getId(),
-                    ),
-                )
+        try:
+            with self.transazione():
+                if utilizzatore.getId() == 0:
+                    cur = self._conn.execute(
+                        """
+                        INSERT INTO Utilizzatore (nome, cognome, email, telefono, dataRegistrazione, ruolo, qualifica, percorsoFotografia)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                        """,
+                        (
+                            utilizzatore.getNome(),
+                            utilizzatore.getCognome(),
+                            utilizzatore.getEmail(),
+                            utilizzatore.getTelefono(),
+                            utilizzatore.getDataRegistrazione().isoformat(),
+                            utilizzatore.getRuolo().value,
+                            qualifica,
+                            foto,
+                        ),
+                    )
+                    utilizzatore.setId(int(cur.lastrowid or 0))
+                else:
+                    self._conn.execute(
+                        """
+                        UPDATE Utilizzatore
+                        SET nome = ?, cognome = ?, email = ?, telefono = ?, dataRegistrazione = ?, ruolo = ?, qualifica = ?, percorsoFotografia = ?
+                        WHERE id = ?
+                        """,
+                        (
+                            utilizzatore.getNome(),
+                            utilizzatore.getCognome(),
+                            utilizzatore.getEmail(),
+                            utilizzatore.getTelefono(),
+                            utilizzatore.getDataRegistrazione().isoformat(),
+                            utilizzatore.getRuolo().value,
+                            qualifica,
+                            foto,
+                            utilizzatore.getId(),
+                        ),
+                    )
+        except sqlite3.IntegrityError as exc:
+            raise ValueError("L'indirizzo email inserito e' gia' associato a un altro utilizzatore.") from exc
         return utilizzatore
 
+    # Salva o aggiorna l'account di un utilizzatore traducendo eventuali violazioni SQLite in italiano (RNF5).
     def salvaAccount(self, idUtilizzatore: int, account: Account) -> Account:
-        with self.transazione():
-            esistente_username = self._conn.execute(
-                "SELECT idUtilizzatore FROM Account WHERE username = ? AND idUtilizzatore != ?",
-                (account.getUsername(), idUtilizzatore),
-            ).fetchone()
-            if esistente_username is not None:
-                raise ValueError(f"Username '{account.getUsername()}' gia' in uso.")
-            self._conn.execute(
-                """
-                INSERT INTO Account (idUtilizzatore, username, passwordHash)
-                VALUES (?, ?, ?)
-                ON CONFLICT(idUtilizzatore) DO UPDATE SET
-                    username = excluded.username,
-                    passwordHash = excluded.passwordHash
-                """,
-                (idUtilizzatore, account.getUsername(), account.getPasswordHash()),
-            )
+        try:
+            with self.transazione():
+                esistente_username = self._conn.execute(
+                    "SELECT idUtilizzatore FROM Account WHERE username = ? AND idUtilizzatore != ?",
+                    (account.getUsername(), idUtilizzatore),
+                ).fetchone()
+                if esistente_username is not None:
+                    raise ValueError(f"Username '{account.getUsername()}' gia' in uso.")
+                self._conn.execute(
+                    """
+                    INSERT INTO Account (idUtilizzatore, username, passwordHash)
+                    VALUES (?, ?, ?)
+                    ON CONFLICT(idUtilizzatore) DO UPDATE SET
+                        username = excluded.username,
+                        passwordHash = excluded.passwordHash
+                    """,
+                    (idUtilizzatore, account.getUsername(), account.getPasswordHash()),
+                )
+        except sqlite3.IntegrityError as exc:
+            raise ValueError(
+                f"Impossibile salvare l'account: username '{account.getUsername()}' gia' in uso o profilo inesistente."
+            ) from exc
         return account
 
+    # Carica un singolo profilo Cliente per identificativo.
     def trovaCliente(self, idCliente: int) -> Optional[Cliente]:
         row = self._conn.execute(
             "SELECT * FROM Utilizzatore WHERE id = ? AND ruolo = 'CLIENTE'",
@@ -422,12 +449,14 @@ class ArchivioSQLite(IArchivio):
         u = self._row_to_utilizzatore(row)
         return u if isinstance(u, Cliente) else None
 
+    # Restituisce tutti i clienti ordinati alfabeticamente per cognome e nome.
     def elencaClienti(self) -> list[Cliente]:
         rows = self._conn.execute(
             "SELECT * FROM Utilizzatore WHERE ruolo = 'CLIENTE' ORDER BY cognome, nome"
         ).fetchall()
         return [u for r in rows if isinstance((u := self._row_to_utilizzatore(r)), Cliente)]
 
+    # Carica un singolo profilo Allenatore per identificativo.
     def trovaAllenatore(self, idAllenatore: int) -> Optional[Allenatore]:
         row = self._conn.execute(
             "SELECT * FROM Utilizzatore WHERE id = ? AND ruolo = 'ALLENATORE'",
@@ -438,17 +467,40 @@ class ArchivioSQLite(IArchivio):
         u = self._row_to_utilizzatore(row)
         return u if isinstance(u, Allenatore) else None
 
+    # Restituisce tutti gli allenatori ordinati alfabeticamente per cognome e nome.
     def elencaAllenatori(self) -> list[Allenatore]:
         rows = self._conn.execute(
             "SELECT * FROM Utilizzatore WHERE ruolo = 'ALLENATORE' ORDER BY cognome, nome"
         ).fetchall()
         return [u for r in rows if isinstance((u := self._row_to_utilizzatore(r)), Allenatore)]
 
+    # Elimina un utilizzatore liberando prima i posti delle sue prenotazioni confermate e traducendo eventuali errori FK (RNF5).
     def eliminaUtilizzatore(self, idUtilizzatore: int) -> bool:
-        with self.transazione():
-            cur = self._conn.execute("DELETE FROM Utilizzatore WHERE id = ?", (idUtilizzatore,))
-            return cur.rowcount > 0
+        try:
+            with self.transazione():
+                # Prima della cancellazione a cascata delle prenotazioni, decrementa i posti prenotati delle lezioni coinvolte.
+                rows_pren = self._conn.execute(
+                    """
+                    SELECT idLezione, COUNT(*) AS totale
+                    FROM Prenotazione
+                    WHERE idCliente = ? AND stato = 'CONFERMATA'
+                    GROUP BY idLezione
+                    """,
+                    (idUtilizzatore,),
+                ).fetchall()
+                for r in rows_pren:
+                    self._conn.execute(
+                        "UPDATE Lezione SET postiPrenotati = MAX(0, postiPrenotati - ?) WHERE id = ?",
+                        (int(r["totale"]), int(r["idLezione"])),
+                    )
+                cur = self._conn.execute("DELETE FROM Utilizzatore WHERE id = ?", (idUtilizzatore,))
+                return cur.rowcount > 0
+        except sqlite3.IntegrityError as exc:
+            raise ValueError(
+                "Impossibile eliminare l'utilizzatore: risulta ancora associato a corsi o schede di allenamento."
+            ) from exc
 
+    # Inserisce o aggiorna un documento binario (es. certificato medico) per il cliente.
     def salvaDocumentoCliente(self, idCliente: int, documento: DocumentoCliente) -> DocumentoCliente:
         scad = documento.getDataScadenza()
         scad_str = scad.isoformat() if scad is not None else None
@@ -486,6 +538,7 @@ class ArchivioSQLite(IArchivio):
                 )
         return documento
 
+    # Elenca i documenti di un cliente dal piu' recente al meno recente.
     def elencaDocumentiCliente(self, idCliente: int) -> list[DocumentoCliente]:
         cliente = self.trovaCliente(idCliente)
         if cliente is None:
@@ -496,6 +549,7 @@ class ArchivioSQLite(IArchivio):
         ).fetchall()
         return [self._row_to_documento(r, cliente) for r in rows]
 
+    # Recupera l'ultimo certificato medico dando priorita' ai documenti con data di scadenza valorizzata.
     def trovaUltimoCertificatoMedico(self, idCliente: int) -> Optional[DocumentoCliente]:
         cliente = self.trovaCliente(idCliente)
         if cliente is None:
@@ -504,7 +558,7 @@ class ArchivioSQLite(IArchivio):
             """
             SELECT * FROM DocumentoCliente
             WHERE idCliente = ? AND LOWER(tipo) LIKE '%certificato%'
-            ORDER BY dataScadenza DESC, id DESC
+            ORDER BY (dataScadenza IS NULL) ASC, dataScadenza DESC, id DESC
             LIMIT 1
             """,
             (idCliente,),
@@ -515,6 +569,7 @@ class ArchivioSQLite(IArchivio):
 
     # --- PACKAGE AMMINISTRAZIONE ---
 
+    # Inserisce o aggiorna una tipologia di abbonamento nel catalogo.
     def salvaTipologiaAbbonamento(self, tipologia: TipologiaAbbonamento) -> TipologiaAbbonamento:
         with self.transazione():
             if tipologia.getId() == 0:
@@ -535,19 +590,28 @@ class ArchivioSQLite(IArchivio):
                 )
         return tipologia
 
+    # Carica una tipologia di abbonamento per identificativo.
     def trovaTipologiaAbbonamento(self, idTipologia: int) -> Optional[TipologiaAbbonamento]:
         row = self._conn.execute("SELECT * FROM TipologiaAbbonamento WHERE id = ?", (idTipologia,)).fetchone()
         return self._row_to_tipologia(row) if row else None
 
+    # Restituisce l'elenco alfabetico di tutte le tipologie di abbonamento.
     def elencaTipologieAbbonamento(self) -> list[TipologiaAbbonamento]:
         rows = self._conn.execute("SELECT * FROM TipologiaAbbonamento ORDER BY nomeTipologia").fetchall()
         return [self._row_to_tipologia(r) for r in rows]
 
+    # Elimina una tipologia di abbonamento traducendo il vincolo FK in un messaggio chiaro in italiano (RNF5).
     def eliminaTipologiaAbbonamento(self, idTipologia: int) -> bool:
-        with self.transazione():
-            cur = self._conn.execute("DELETE FROM TipologiaAbbonamento WHERE id = ?", (idTipologia,))
-            return cur.rowcount > 0
+        try:
+            with self.transazione():
+                cur = self._conn.execute("DELETE FROM TipologiaAbbonamento WHERE id = ?", (idTipologia,))
+                return cur.rowcount > 0
+        except sqlite3.IntegrityError as exc:
+            raise ValueError(
+                "Impossibile eliminare la tipologia di abbonamento: e' collegata ad abbonamenti esistenti."
+            ) from exc
 
+    # Inserisce o aggiorna un abbonamento cliente nel database.
     def salvaAbbonamento(self, abbonamento: Abbonamento) -> Abbonamento:
         with self.transazione():
             if abbonamento.getId() == 0:
@@ -583,10 +647,12 @@ class ArchivioSQLite(IArchivio):
                 )
         return abbonamento
 
+    # Carica un singolo abbonamento per identificativo.
     def trovaAbbonamento(self, idAbbonamento: int) -> Optional[Abbonamento]:
         row = self._conn.execute("SELECT * FROM Abbonamento WHERE id = ?", (idAbbonamento,)).fetchone()
         return self._row_to_abbonamento(row) if row else None
 
+    # Elenca gli abbonamenti del cliente ordinati dal piu' recente.
     def elencaAbbonamentiCliente(self, idCliente: int) -> list[Abbonamento]:
         rows = self._conn.execute(
             "SELECT * FROM Abbonamento WHERE idCliente = ? ORDER BY dataInizio DESC, id DESC",
@@ -594,6 +660,7 @@ class ArchivioSQLite(IArchivio):
         ).fetchall()
         return [self._row_to_abbonamento(r) for r in rows]
 
+    # Inserisce o aggiorna un record di sospensione legato a un abbonamento.
     def salvaSospensione(self, sospensione: Sospensione) -> Sospensione:
         with self.transazione():
             if sospensione.getId() == 0:
@@ -627,6 +694,7 @@ class ArchivioSQLite(IArchivio):
                 )
         return sospensione
 
+    # Elenca le sospensioni di un abbonamento dalla piu' recente.
     def elencaSospensioniAbbonamento(self, idAbbonamento: int) -> list[Sospensione]:
         abb = self.trovaAbbonamento(idAbbonamento)
         if abb is None:
@@ -647,6 +715,7 @@ class ArchivioSQLite(IArchivio):
             risultato.append(s)
         return risultato
 
+    # Ricostruisce un oggetto Pagamento risolvendo cliente ed eventuale abbonamento.
     def _row_to_pagamento(self, row: sqlite3.Row) -> Pagamento:
         cliente = self.trovaCliente(int(row["idCliente"]))
         if cliente is None:
@@ -664,6 +733,7 @@ class ArchivioSQLite(IArchivio):
         pag.setId(int(row["id"]))
         return pag
 
+    # Inserisce o aggiorna un pagamento nel database.
     def salvaPagamento(self, pagamento: Pagamento) -> Pagamento:
         id_abb = pagamento.getAbbonamento().getId() if pagamento.getAbbonamento() else None
         with self.transazione():
@@ -704,10 +774,12 @@ class ArchivioSQLite(IArchivio):
                 )
         return pagamento
 
+    # Carica un pagamento per identificativo.
     def trovaPagamento(self, idPagamento: int) -> Optional[Pagamento]:
         row = self._conn.execute("SELECT * FROM Pagamento WHERE id = ?", (idPagamento,)).fetchone()
         return self._row_to_pagamento(row) if row else None
 
+    # Restituisce lo storico cronologico dei pagamenti, filtrabile per cliente.
     def elencaPagamenti(self, idCliente: Optional[int] = None) -> list[Pagamento]:
         if idCliente is None:
             rows = self._conn.execute("SELECT * FROM Pagamento ORDER BY dataPagamento DESC, id DESC").fetchall()
@@ -718,6 +790,7 @@ class ArchivioSQLite(IArchivio):
             ).fetchall()
         return [self._row_to_pagamento(r) for r in rows]
 
+    # Estrae i pagamenti completati nell'intervallo di date per i report incassi.
     def elencaPagamentiCompletatiNelPeriodo(self, inizio: date, fine: date) -> list[Pagamento]:
         rows = self._conn.execute(
             """
@@ -731,6 +804,7 @@ class ArchivioSQLite(IArchivio):
 
     # --- PACKAGE ATTIVITA' ---
 
+    # Inserisce o aggiorna un corso collettivo nel database.
     def salvaCorso(self, corso: Corso) -> Corso:
         with self.transazione():
             if corso.getId() == 0:
@@ -764,19 +838,23 @@ class ArchivioSQLite(IArchivio):
                 )
         return corso
 
+    # Carica un corso per identificativo.
     def trovaCorso(self, idCorso: int) -> Optional[Corso]:
         row = self._conn.execute("SELECT * FROM Corso WHERE id = ?", (idCorso,)).fetchone()
         return self._row_to_corso(row) if row else None
 
+    # Elenca tutti i corsi ordinati alfabeticamente per nome.
     def elencaCorsi(self) -> list[Corso]:
         rows = self._conn.execute("SELECT * FROM Corso ORDER BY nomeCorso").fetchall()
         return [self._row_to_corso(r) for r in rows]
 
+    # Elimina un corso (e in cascata le sue lezioni e prenotazioni).
     def eliminaCorso(self, idCorso: int) -> bool:
         with self.transazione():
             cur = self._conn.execute("DELETE FROM Corso WHERE id = ?", (idCorso,))
             return cur.rowcount > 0
 
+    # Inserisce o aggiorna una lezione e il relativo contatore posti prenotati.
     def salvaLezione(self, lezione: Lezione) -> Lezione:
         with self.transazione():
             if lezione.getId() == 0:
@@ -801,10 +879,12 @@ class ArchivioSQLite(IArchivio):
                 )
         return lezione
 
+    # Carica una lezione per identificativo.
     def trovaLezione(self, idLezione: int) -> Optional[Lezione]:
         row = self._conn.execute("SELECT * FROM Lezione WHERE id = ?", (idLezione,)).fetchone()
         return self._row_to_lezione(row) if row else None
 
+    # Restituisce le lezioni programmate nell'intervallo di date indicato.
     def elencaLezioniNelPeriodo(self, inizio: date, fine: date) -> list[Lezione]:
         inizio_dt = datetime.combine(inizio, time.min).isoformat()
         fine_dt = datetime.combine(fine, time.max).isoformat()
@@ -814,6 +894,7 @@ class ArchivioSQLite(IArchivio):
         ).fetchall()
         return [self._row_to_lezione(r) for r in rows]
 
+    # Ricostruisce un oggetto Prenotazione associando cliente e lezione.
     def _row_to_prenotazione(self, row: sqlite3.Row) -> Prenotazione:
         cliente = self.trovaCliente(int(row["idCliente"]))
         lezione = self.trovaLezione(int(row["idLezione"]))
@@ -825,43 +906,49 @@ class ArchivioSQLite(IArchivio):
         pren.setStato(StatoPrenotazione(row["stato"]))
         return pren
 
+    # Salva una prenotazione traducendo eventuali violazioni dell'indice unico in italiano (RNF5).
     def salvaPrenotazione(self, prenotazione: Prenotazione) -> Prenotazione:
-        with self.transazione():
-            if prenotazione.getId() == 0:
-                cur = self._conn.execute(
-                    """
-                    INSERT INTO Prenotazione (idCliente, idLezione, dataPrenotazione, stato)
-                    VALUES (?, ?, ?, ?)
-                    """,
-                    (
-                        prenotazione.getCliente().getId(),
-                        prenotazione.getLezione().getId(),
-                        prenotazione.getDataPrenotazione().isoformat(),
-                        prenotazione.getStato().value,
-                    ),
-                )
-                prenotazione.setId(int(cur.lastrowid or 0))
-            else:
-                self._conn.execute(
-                    """
-                    UPDATE Prenotazione
-                    SET idCliente = ?, idLezione = ?, dataPrenotazione = ?, stato = ?
-                    WHERE id = ?
-                    """,
-                    (
-                        prenotazione.getCliente().getId(),
-                        prenotazione.getLezione().getId(),
-                        prenotazione.getDataPrenotazione().isoformat(),
-                        prenotazione.getStato().value,
-                        prenotazione.getId(),
-                    ),
-                )
+        try:
+            with self.transazione():
+                if prenotazione.getId() == 0:
+                    cur = self._conn.execute(
+                        """
+                        INSERT INTO Prenotazione (idCliente, idLezione, dataPrenotazione, stato)
+                        VALUES (?, ?, ?, ?)
+                        """,
+                        (
+                            prenotazione.getCliente().getId(),
+                            prenotazione.getLezione().getId(),
+                            prenotazione.getDataPrenotazione().isoformat(),
+                            prenotazione.getStato().value,
+                        ),
+                    )
+                    prenotazione.setId(int(cur.lastrowid or 0))
+                else:
+                    self._conn.execute(
+                        """
+                        UPDATE Prenotazione
+                        SET idCliente = ?, idLezione = ?, dataPrenotazione = ?, stato = ?
+                        WHERE id = ?
+                        """,
+                        (
+                            prenotazione.getCliente().getId(),
+                            prenotazione.getLezione().getId(),
+                            prenotazione.getDataPrenotazione().isoformat(),
+                            prenotazione.getStato().value,
+                            prenotazione.getId(),
+                        ),
+                    )
+        except sqlite3.IntegrityError as exc:
+            raise ValueError("Esiste gia' una prenotazione confermata per questa lezione.") from exc
         return prenotazione
 
+    # Carica una prenotazione per identificativo.
     def trovaPrenotazione(self, idPrenotazione: int) -> Optional[Prenotazione]:
         row = self._conn.execute("SELECT * FROM Prenotazione WHERE id = ?", (idPrenotazione,)).fetchone()
         return self._row_to_prenotazione(row) if row else None
 
+    # Controlla se esiste gia' una prenotazione confermata del cliente per la lezione.
     def esistePrenotazioneConfermata(self, idCliente: int, idLezione: int) -> bool:
         row = self._conn.execute(
             "SELECT 1 FROM Prenotazione WHERE idCliente = ? AND idLezione = ? AND stato = 'CONFERMATA' LIMIT 1",
@@ -869,6 +956,7 @@ class ArchivioSQLite(IArchivio):
         ).fetchone()
         return row is not None
 
+    # Elenca tutte le prenotazioni registrate per una specifica lezione.
     def elencaPrenotazioniLezione(self, idLezione: int) -> list[Prenotazione]:
         rows = self._conn.execute(
             "SELECT * FROM Prenotazione WHERE idLezione = ? ORDER BY id ASC",
@@ -876,6 +964,7 @@ class ArchivioSQLite(IArchivio):
         ).fetchall()
         return [self._row_to_prenotazione(r) for r in rows]
 
+    # Elenca le prenotazioni di un cliente ordinate dalla piu' recente.
     def elencaPrenotazioniCliente(self, idCliente: int) -> list[Prenotazione]:
         rows = self._conn.execute(
             "SELECT * FROM Prenotazione WHERE idCliente = ? ORDER BY id DESC",
@@ -883,6 +972,7 @@ class ArchivioSQLite(IArchivio):
         ).fetchall()
         return [self._row_to_prenotazione(r) for r in rows]
 
+    # Ricostruisce un oggetto Turno associando l'allenatore titolare.
     def _row_to_turno(self, row: sqlite3.Row) -> Turno:
         allenatore = self.trovaAllenatore(int(row["idAllenatore"]))
         if allenatore is None:
@@ -897,6 +987,7 @@ class ArchivioSQLite(IArchivio):
         t.setId(int(row["id"]))
         return t
 
+    # Inserisce o aggiorna un turno settimanale di un allenatore.
     def salvaTurno(self, turno: Turno) -> Turno:
         with self.transazione():
             if turno.getId() == 0:
@@ -932,10 +1023,12 @@ class ArchivioSQLite(IArchivio):
                 )
         return turno
 
+    # Carica un turno lavorativo per identificativo.
     def trovaTurno(self, idTurno: int) -> Optional[Turno]:
         row = self._conn.execute("SELECT * FROM Turno WHERE id = ?", (idTurno,)).fetchone()
         return self._row_to_turno(row) if row else None
 
+    # Elenca i turni settimanali assegnati a un allenatore ordinati per giorno e ora.
     def elencaTurniAllenatore(self, idAllenatore: int) -> list[Turno]:
         rows = self._conn.execute(
             "SELECT * FROM Turno WHERE idAllenatore = ? ORDER BY id ASC",
@@ -943,11 +1036,13 @@ class ArchivioSQLite(IArchivio):
         ).fetchall()
         return [self._row_to_turno(r) for r in rows]
 
+    # Elimina un turno lavorativo dal database.
     def eliminaTurno(self, idTurno: int) -> bool:
         with self.transazione():
             cur = self._conn.execute("DELETE FROM Turno WHERE id = ?", (idTurno,))
             return cur.rowcount > 0
 
+    # Ricostruisce un oggetto SchedaAllenamento con cliente e allenatore associati.
     def _row_to_scheda(self, row: sqlite3.Row) -> SchedaAllenamento:
         cliente = self.trovaCliente(int(row["idCliente"]))
         allenatore = self.trovaAllenatore(int(row["idAllenatore"]))
@@ -963,6 +1058,7 @@ class ArchivioSQLite(IArchivio):
         s.setDataCreazione(date.fromisoformat(row["dataCreazione"]))
         return s
 
+    # Inserisce o aggiorna la scheda di allenamento di un cliente.
     def salvaSchedaAllenamento(self, scheda: SchedaAllenamento) -> SchedaAllenamento:
         with self.transazione():
             if scheda.getId() == 0:
@@ -998,6 +1094,7 @@ class ArchivioSQLite(IArchivio):
                 )
         return scheda
 
+    # Restituisce la scheda di allenamento piu' recente assegnata al cliente.
     def trovaSchedaCliente(self, idCliente: int) -> Optional[SchedaAllenamento]:
         row = self._conn.execute(
             "SELECT * FROM SchedaAllenamento WHERE idCliente = ? ORDER BY dataCreazione DESC, id DESC LIMIT 1",
@@ -1007,6 +1104,7 @@ class ArchivioSQLite(IArchivio):
 
     # --- PACKAGE SISTEMA ---
 
+    # Ricostruisce un oggetto Avviso associato al cliente destinatario.
     def _row_to_avviso(self, row: sqlite3.Row) -> Avviso:
         cliente = self.trovaCliente(int(row["idCliente"]))
         if cliente is None:
@@ -1022,6 +1120,7 @@ class ArchivioSQLite(IArchivio):
         a.setStatoLettura(bool(row["statoLettura"]))
         return a
 
+    # Inserisce un nuovo avviso o aggiorna lo stato di lettura di un avviso esistente.
     def salvaAvviso(self, avviso: Avviso) -> Avviso:
         with self.transazione():
             if avviso.getId() == 0:
@@ -1059,6 +1158,7 @@ class ArchivioSQLite(IArchivio):
                 )
         return avviso
 
+    # Restituisce gli avvisi destinati al cliente in ordine cronologico inverso.
     def elencaAvvisiCliente(self, idCliente: int) -> list[Avviso]:
         rows = self._conn.execute(
             "SELECT * FROM Avviso WHERE idCliente = ? ORDER BY dataEmissione DESC, id DESC",
@@ -1066,6 +1166,7 @@ class ArchivioSQLite(IArchivio):
         ).fetchall()
         return [self._row_to_avviso(r) for r in rows]
 
+    # Verifica se e' gia' stato registrato un avviso equivalente fino alla data indicata per evitare duplicazioni giornaliere (RF22).
     def esisteAvvisoSimile(
         self,
         idCliente: int,
@@ -1076,13 +1177,14 @@ class ArchivioSQLite(IArchivio):
         row = self._conn.execute(
             """
             SELECT 1 FROM Avviso
-            WHERE idCliente = ? AND tipo = ? AND oggetto = ? AND dataEmissione = ?
+            WHERE idCliente = ? AND tipo = ? AND oggetto = ? AND dataEmissione <= ?
             LIMIT 1
             """,
             (idCliente, tipo.value, oggetto.strip(), dataEmissione.isoformat()),
         ).fetchone()
         return row is not None
 
+    # Salva nella tabella singleton ConfigurazioneBackup percorso, orario e modalita' automatica.
     def salvaConfigurazioneBackup(
         self,
         percorsoDestinazione: str,
@@ -1106,6 +1208,7 @@ class ArchivioSQLite(IArchivio):
                 ),
             )
 
+    # Carica la configurazione persistita del backup pianificato, se presente.
     def caricaConfigurazioneBackup(self) -> Optional[Mapping[str, Any]]:
         row = self._conn.execute("SELECT * FROM ConfigurazioneBackup WHERE id = 1").fetchone()
         if row is None:
@@ -1116,6 +1219,7 @@ class ArchivioSQLite(IArchivio):
             "automatico": bool(row["automatico"]),
         }
 
+    # Inserisce o aggiorna i metadati di una copia di backup nello storico.
     def salvaCopiaBackup(self, copia: CopiaBackup) -> CopiaBackup:
         with self.transazione():
             if copia.getId() == 0:
@@ -1149,6 +1253,7 @@ class ArchivioSQLite(IArchivio):
                 )
         return copia
 
+    # Elenca le copie di backup registrate dalla piu' recente.
     def elencaCopieBackup(self) -> list[CopiaBackup]:
         rows = self._conn.execute("SELECT * FROM CopiaBackup ORDER BY dataOraEsecuzione DESC, id DESC").fetchall()
         risultato: list[CopiaBackup] = []
@@ -1163,23 +1268,47 @@ class ArchivioSQLite(IArchivio):
             risultato.append(c)
         return risultato
 
+    # Esegue una copia coerente del database e registra la CopiaBackup sia nel DB live sia nello snapshot (RF23).
     def eseguiBackupDatabase(self, percorsoFileDestinazione: str) -> CopiaBackup:
         dest = os.path.abspath(percorsoFileDestinazione)
         os.makedirs(os.path.dirname(dest), exist_ok=True)
+        adesso = datetime.now()
         dest_conn = sqlite3.connect(dest)
         try:
             self._conn.backup(dest_conn)
+            dest_conn.commit()
         finally:
             dest_conn.close()
         dimensione = os.path.getsize(dest)
         copia = CopiaBackup(
             nomeFile=os.path.basename(dest),
-            dataOraEsecuzione=datetime.now(),
+            dataOraEsecuzione=adesso,
             dimensione=dimensione,
             esito=Esito.COMPLETATO,
         )
-        return self.salvaCopiaBackup(copia)
+        copia = self.salvaCopiaBackup(copia)
+        # Registra la stessa riga CopiaBackup anche nello snapshot cosi' che un eventuale ripristino ne conservi lo storico.
+        dest_conn = sqlite3.connect(dest)
+        try:
+            dest_conn.execute(
+                """
+                INSERT OR REPLACE INTO CopiaBackup (id, nomeFile, dataOraEsecuzione, dimensione, esito)
+                VALUES (?, ?, ?, ?, ?)
+                """,
+                (
+                    copia.getId(),
+                    copia.getNomeFile(),
+                    copia.getDataOraEsecuzione().isoformat(),
+                    copia.getDimensione(),
+                    copia.getEsito().value,
+                ),
+            )
+            dest_conn.commit()
+        finally:
+            dest_conn.close()
+        return copia
 
+    # Ripristina il database live da un file di backup valido tramite SQLite Backup API.
     def ripristinaBackupDatabase(self, percorsoFileSorgente: str) -> None:
         src = os.path.abspath(percorsoFileSorgente)
         if not os.path.isfile(src):

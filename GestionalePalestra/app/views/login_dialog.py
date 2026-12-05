@@ -20,7 +20,9 @@ from app.utente.models import Amministratore
 from main import ContenitoreServizi
 
 
+# Dialog modale che gestisce sia il primo avvio (creazione admin) sia il login ordinario (UC1).
 class LoginDialog(QDialog):
+    # Inizializza il dialogo di accesso adattandolo al primo avvio (setup admin) o al login standard.
     def __init__(self, servizi: ContenitoreServizi, parent: Optional[QWidget] = None) -> None:
         super().__init__(parent)
         self._servizi = servizi
@@ -33,21 +35,37 @@ class LoginDialog(QDialog):
         self._titolo.setStyleSheet("font-size: 16px; font-weight: bold; margin-bottom: 8px;")
         self._layout.addWidget(self._titolo)
 
+        # Contenitore dinamico per passare dalla configurazione iniziale alla schermata di login (UC1 punto 3.4).
+        self._contenitore: Optional[QWidget] = None
+
         if self._servizi.autenticazione.verificaPrimoAvvio():
             self._costruisci_primo_avvio()
         else:
             self._costruisci_login()
 
+    # Rimuove l'eventuale form precedente prima di montare la nuova vista.
+    def _imposta_contenitore(self, widget: QWidget) -> None:
+        if self._contenitore is not None:
+            self._layout.removeWidget(self._contenitore)
+            self._contenitore.deleteLater()
+        self._contenitore = widget
+        self._layout.addWidget(widget)
+        self.adjustSize()
+
+    # Costruisce il modulo di primo avvio per registrare il primo Amministratore (UC1 punti 3.1-3.3).
     def _costruisci_primo_avvio(self) -> None:
         self._titolo.setText("Primo Avvio - Configura Amministratore")
+        contenitore = QWidget(self)
+        box = QVBoxLayout(contenitore)
+        box.setContentsMargins(0, 0, 0, 0)
         form = QFormLayout()
 
-        self._nome = QLineEdit(self)
-        self._cognome = QLineEdit(self)
-        self._email = QLineEdit(self)
-        self._telefono = QLineEdit(self)
-        self._username = QLineEdit(self)
-        self._password = QLineEdit(self)
+        self._nome = QLineEdit(contenitore)
+        self._cognome = QLineEdit(contenitore)
+        self._email = QLineEdit(contenitore)
+        self._telefono = QLineEdit(contenitore)
+        self._username = QLineEdit(contenitore)
+        self._password = QLineEdit(contenitore)
         self._password.setEchoMode(QLineEdit.EchoMode.Password)
 
         form.addRow("Nome:", self._nome)
@@ -56,29 +74,38 @@ class LoginDialog(QDialog):
         form.addRow("Telefono:", self._telefono)
         form.addRow("Username:", self._username)
         form.addRow("Password:", self._password)
-        self._layout.addLayout(form)
+        box.addLayout(form)
 
-        btn = QPushButton("Crea Amministratore e Accedi", self)
+        btn = QPushButton("Crea Amministratore", contenitore)
+        btn.setDefault(True)
         btn.clicked.connect(self._esegui_primo_avvio)
-        self._layout.addWidget(btn)
+        box.addWidget(btn)
+        self._imposta_contenitore(contenitore)
 
+    # Costruisce la schermata standard di autenticazione tramite username e password (UC1 punto 1).
     def _costruisci_login(self) -> None:
         self._titolo.setText("Accesso al Gestionale Palestra")
+        contenitore = QWidget(self)
+        box = QVBoxLayout(contenitore)
+        box.setContentsMargins(0, 0, 0, 0)
         form = QFormLayout()
 
-        self._username = QLineEdit(self)
-        self._password = QLineEdit(self)
+        self._username = QLineEdit(contenitore)
+        self._password = QLineEdit(contenitore)
         self._password.setEchoMode(QLineEdit.EchoMode.Password)
 
         form.addRow("Username:", self._username)
         form.addRow("Password:", self._password)
-        self._layout.addLayout(form)
+        box.addLayout(form)
 
-        btn = QPushButton("Accedi", self)
+        btn = QPushButton("Accedi", contenitore)
         btn.setDefault(True)
         btn.clicked.connect(self._esegui_login)
-        self._layout.addWidget(btn)
+        box.addWidget(btn)
+        self._imposta_contenitore(contenitore)
+        self._username.setFocus()
 
+    # Salva l'account Amministratore principale e rimanda alla schermata di login come da UC1 punto 3.4.
     def _esegui_primo_avvio(self) -> None:
         try:
             admin = Amministratore(
@@ -90,11 +117,16 @@ class LoginDialog(QDialog):
             username = self._username.text()
             password = self._password.text()
             self._servizi.autenticazione.configuraAmministratoreIniziale(admin, username, password)
-            self._servizi.autenticazione.autentica(username, password)
-            self.accept()
+            QMessageBox.information(
+                self,
+                "Configurazione completata",
+                "Account Amministratore registrato con successo. Inserisci ora le credenziali per accedere.",
+            )
+            self._costruisci_login()
         except Exception as exc:
             QMessageBox.warning(self, "Dati non validi", str(exc))
 
+    # Verifica le credenziali tramite GestoreAutenticazione e avvia la sessione in caso di successo.
     def _esegui_login(self) -> None:
         try:
             self._servizi.autenticazione.autentica(

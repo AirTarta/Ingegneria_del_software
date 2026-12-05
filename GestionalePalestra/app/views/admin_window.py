@@ -41,7 +41,9 @@ from app.views.ricevuta_dialog import RicevutaDialog
 from main import ContenitoreServizi
 
 
+# Dashboard completa dell'Amministratore con tutte le schede gestionali e di sistema (Figura 32).
 class AdminWindow(QMainWindow):
+    # Inizializza la finestra dell'amministratore autenticato e monta le sei schede operative.
     def __init__(
         self,
         servizi: ContenitoreServizi,
@@ -105,12 +107,14 @@ class AdminWindow(QMainWindow):
 
         self.aggiorna_tutto()
 
+    # Termina la sessione corrente e ritorna alla schermata di login.
     def _esegui_logout(self) -> None:
         self._servizi.autenticazione.chiudiSessione()
         self._on_logout()
 
     # --- Tab 1: Clienti e Account (RF2, RF11, Figura 32) ---
 
+    # Costruisce la scheda anagrafica clienti con ricerca, CRUD, account, certificati e documenti (RF2).
     def _build_tab_clienti(self) -> QWidget:
         w = QWidget(self)
         layout = QVBoxLayout(w)
@@ -152,16 +156,19 @@ class AdminWindow(QMainWindow):
         layout.addLayout(azioni)
         return w
 
+    # Restituisce il cliente correntemente selezionato nella tabella filtrata.
     def _cliente_selezionato(self) -> Optional[Cliente]:
         row = self._tab_clienti.currentRow()
         if row < 0 or row >= len(self._clienti_filtrati):
             return None
         return self._clienti_filtrati[row]
 
+    # Ricarica dal servizio l'elenco clienti e riapplica il filtro testuale corrente.
     def _aggiorna_clienti(self) -> None:
         self._clienti = self._servizi.anagrafica.elencaClienti()
         self._filtra_tabella_clienti()
 
+    # Filtra la tabella clienti per nome, cognome o email mostrando stato abbonamento e certificato.
     def _filtra_tabella_clienti(self) -> None:
         filtro = self._txt_cerca_cliente.text().strip().lower()
         if not filtro:
@@ -201,6 +208,7 @@ class AdminWindow(QMainWindow):
             self._tab_clienti.setItem(idx, 5, QTableWidgetItem(stato_abb))
             self._tab_clienti.setItem(idx, 6, QTableWidgetItem(stato_cert))
 
+    # Apre il modulo di creazione o modifica di un cliente mantenendo i dati su errore.
     def _dialog_cliente(self, cliente: Optional[Cliente] = None) -> None:
         dlg = QDialog(self)
         dlg.setWindowTitle("Nuovo Cliente" if cliente is None else "Modifica Cliente")
@@ -223,27 +231,26 @@ class AdminWindow(QMainWindow):
         buttons.rejected.connect(dlg.reject)
         form.addRow(buttons)
 
+        # Valida e salva tramite un oggetto candidato per evitare mutazioni parziali in memoria se si annulla.
         while dlg.exec() == QDialog.DialogCode.Accepted:
             try:
-                if cliente is None:
-                    c = Cliente(nome.text(), cognome.text(), email.text(), telefono.text())
-                    c.setPercorsoFotografia(foto.text())
-                    self._servizi.anagrafica.salvaCliente(c)
-                else:
-                    cliente.setNome(nome.text())
-                    cliente.setCognome(cognome.text())
-                    cliente.setEmail(email.text())
-                    cliente.setTelefono(telefono.text())
-                    cliente.setPercorsoFotografia(foto.text())
-                    self._servizi.anagrafica.salvaCliente(cliente)
+                candidato = Cliente(nome.text(), cognome.text(), email.text(), telefono.text())
+                candidato.setPercorsoFotografia(foto.text())
+                if cliente is not None:
+                    candidato.setId(cliente.getId())
+                    candidato.setDataRegistrazione(cliente.getDataRegistrazione())
+                    candidato.setAccount(cliente.getAccount())
+                self._servizi.anagrafica.salvaCliente(candidato)
                 self.aggiorna_tutto()
                 return
             except Exception as exc:
                 QMessageBox.warning(dlg, "Dati non validi", str(exc))
 
+    # Apre il dialogo per registrare un nuovo cliente.
     def _nuovo_cliente(self) -> None:
         self._dialog_cliente(None)
 
+    # Apre il dialogo di modifica per il cliente selezionato.
     def _modifica_cliente(self) -> None:
         c = self._cliente_selezionato()
         if c is None:
@@ -251,6 +258,7 @@ class AdminWindow(QMainWindow):
             return
         self._dialog_cliente(c)
 
+    # Chiede conferma ed elimina il profilo del cliente selezionato.
     def _elimina_cliente(self) -> None:
         c = self._cliente_selezionato()
         if c is None:
@@ -269,6 +277,7 @@ class AdminWindow(QMainWindow):
         except Exception as exc:
             QMessageBox.warning(self, "Errore", str(exc))
 
+    # Apre il dialogo per creare o aggiornare username e password di un utilizzatore (RNF4).
     def _dialog_account(self, id_utilizzatore: int, etichetta: str) -> None:
         dlg = QDialog(self)
         dlg.setWindowTitle(f"Account - {etichetta}")
@@ -290,6 +299,7 @@ class AdminWindow(QMainWindow):
             except Exception as exc:
                 QMessageBox.warning(dlg, "Errore", str(exc))
 
+    # Apre la gestione credenziali per il cliente selezionato.
     def _account_cliente(self) -> None:
         c = self._cliente_selezionato()
         if c is None:
@@ -297,6 +307,7 @@ class AdminWindow(QMainWindow):
             return
         self._dialog_account(c.getId(), f"{c.getNome()} {c.getCognome()}")
 
+    # Carica un certificato medico con scadenza per il cliente selezionato (RF2, RF21).
     def _registra_certificato(self) -> None:
         c = self._cliente_selezionato()
         if c is None:
@@ -310,13 +321,17 @@ class AdminWindow(QMainWindow):
         percorso_lbl = QLabel("Nessun file selezionato", dlg)
         contenuto_holder: list[bytes] = []
 
+        # Apre il file picker e legge i byte del certificato medico selezionato.
         def scegli_file() -> None:
             p, _ = QFileDialog.getOpenFileName(dlg, "Seleziona Certificato Medico")
             if p:
-                with open(p, "rb") as f:
-                    contenuto_holder.clear()
-                    contenuto_holder.append(f.read())
-                percorso_lbl.setText(p)
+                try:
+                    with open(p, "rb") as f:
+                        contenuto_holder.clear()
+                        contenuto_holder.append(f.read())
+                    percorso_lbl.setText(p)
+                except OSError as exc:
+                    QMessageBox.warning(dlg, "Errore lettura file", f"Impossibile leggere il file: {exc}")
 
         btn_file = QPushButton("Scegli File...", dlg)
         btn_file.clicked.connect(scegli_file)
@@ -346,6 +361,7 @@ class AdminWindow(QMainWindow):
             except Exception as exc:
                 QMessageBox.warning(dlg, "Errore", str(exc))
 
+    # Carica un documento o consenso generico nell'archivio del cliente selezionato (RF2).
     def _carica_documento(self) -> None:
         c = self._cliente_selezionato()
         if c is None:
@@ -358,13 +374,17 @@ class AdminWindow(QMainWindow):
         percorso_lbl = QLabel("Nessun file selezionato", dlg)
         contenuto_holder: list[bytes] = []
 
+        # Apre il file picker e legge i byte del documento generico selezionato.
         def scegli_file() -> None:
             p, _ = QFileDialog.getOpenFileName(dlg, "Seleziona Documento")
             if p:
-                with open(p, "rb") as f:
-                    contenuto_holder.clear()
-                    contenuto_holder.append(f.read())
-                percorso_lbl.setText(p)
+                try:
+                    with open(p, "rb") as f:
+                        contenuto_holder.clear()
+                        contenuto_holder.append(f.read())
+                    percorso_lbl.setText(p)
+                except OSError as exc:
+                    QMessageBox.warning(dlg, "Errore lettura file", f"Impossibile leggere il file: {exc}")
 
         btn_file = QPushButton("Scegli File...", dlg)
         btn_file.clicked.connect(scegli_file)
@@ -389,6 +409,7 @@ class AdminWindow(QMainWindow):
 
     # --- Tab 2: Allenatori (RF3) ---
 
+    # Costruisce la scheda anagrafica allenatori con CRUD e gestione account (RF3).
     def _build_tab_allenatori(self) -> QWidget:
         w = QWidget(self)
         layout = QVBoxLayout(w)
@@ -416,12 +437,14 @@ class AdminWindow(QMainWindow):
         layout.addLayout(azioni)
         return w
 
+    # Restituisce l'allenatore attualmente selezionato in tabella.
     def _allenatore_selezionato(self) -> Optional[Allenatore]:
         row = self._tab_allenatori.currentRow()
         if row < 0 or row >= len(self._allenatori):
             return None
         return self._allenatori[row]
 
+    # Ricarica dal servizio l'elenco degli allenatori in tabella.
     def _aggiorna_allenatori(self) -> None:
         self._allenatori = self._servizi.anagrafica.elencaAllenatori()
         self._tab_allenatori.setRowCount(len(self._allenatori))
@@ -433,6 +456,7 @@ class AdminWindow(QMainWindow):
             self._tab_allenatori.setItem(idx, 4, QTableWidgetItem(a.getTelefono()))
             self._tab_allenatori.setItem(idx, 5, QTableWidgetItem(a.getQualifica()))
 
+    # Apre il modulo di creazione o modifica di un allenatore senza mutare lo stato su annullamento.
     def _dialog_allenatore(self, allenatore: Optional[Allenatore]) -> None:
         dlg = QDialog(self)
         dlg.setWindowTitle("Nuovo Allenatore" if allenatore is None else "Modifica Allenatore")
@@ -451,23 +475,23 @@ class AdminWindow(QMainWindow):
         buttons.accepted.connect(dlg.accept)
         buttons.rejected.connect(dlg.reject)
         form.addRow(buttons)
+        # Valida su un'istanza candidata per preservare lo stato in memoria in caso di errore o annullamento.
         while dlg.exec() == QDialog.DialogCode.Accepted:
             try:
-                if allenatore is None:
-                    a = Allenatore(nome.text(), cognome.text(), email.text(), telefono.text(), qualifica.text())
-                    self._servizi.anagrafica.salvaAllenatore(a)
-                else:
-                    allenatore.setNome(nome.text())
-                    allenatore.setCognome(cognome.text())
-                    allenatore.setEmail(email.text())
-                    allenatore.setTelefono(telefono.text())
-                    allenatore.setQualifica(qualifica.text())
-                    self._servizi.anagrafica.salvaAllenatore(allenatore)
+                candidato = Allenatore(
+                    nome.text(), cognome.text(), email.text(), telefono.text(), qualifica.text()
+                )
+                if allenatore is not None:
+                    candidato.setId(allenatore.getId())
+                    candidato.setDataRegistrazione(allenatore.getDataRegistrazione())
+                    candidato.setAccount(allenatore.getAccount())
+                self._servizi.anagrafica.salvaAllenatore(candidato)
                 self.aggiorna_tutto()
                 return
             except Exception as exc:
                 QMessageBox.warning(dlg, "Dati non validi", str(exc))
 
+    # Apre il dialogo di modifica per l'allenatore selezionato.
     def _modifica_allenatore(self) -> None:
         a = self._allenatore_selezionato()
         if a is None:
@@ -475,6 +499,7 @@ class AdminWindow(QMainWindow):
             return
         self._dialog_allenatore(a)
 
+    # Chiede conferma ed elimina il profilo dell'allenatore selezionato se non ha corsi o schede.
     def _elimina_allenatore(self) -> None:
         a = self._allenatore_selezionato()
         if a is None:
@@ -493,6 +518,7 @@ class AdminWindow(QMainWindow):
         except Exception as exc:
             QMessageBox.warning(self, "Errore", str(exc))
 
+    # Apre la gestione credenziali per l'allenatore selezionato.
     def _account_allenatore(self) -> None:
         a = self._allenatore_selezionato()
         if a is None:
@@ -502,6 +528,7 @@ class AdminWindow(QMainWindow):
 
     # --- Tab 3: Abbonamenti e Tipologie (RF5, RF9, RF10, RF11) ---
 
+    # Costruisce la scheda del catalogo tipologie e degli abbonamenti per cliente (RF5, RF9, RF10).
     def _build_tab_abbonamenti(self) -> QWidget:
         w = QWidget(self)
         layout = QVBoxLayout(w)
@@ -565,6 +592,7 @@ class AdminWindow(QMainWindow):
         layout.addWidget(box_abb)
         return w
 
+    # Ricarica il catalogo tipologie e aggiorna il selettore clienti nella scheda abbonamenti.
     def _aggiorna_tipologie(self) -> None:
         self._tipologie = self._servizi.abbonamenti.elencaTipologieAbbonamento()
         self._tab_tipologie.setRowCount(len(self._tipologie))
@@ -586,6 +614,7 @@ class AdminWindow(QMainWindow):
         self._cmb_abb_cliente.blockSignals(False)
         self._aggiorna_abbonamenti_cliente()
 
+    # Apre il dialogo per creare o modificare una tipologia di abbonamento (RF5).
     def _dialog_tipologia(self, tip: Optional[TipologiaAbbonamento]) -> None:
         dlg = QDialog(self)
         dlg.setWindowTitle("Nuova Tipologia" if tip is None else "Modifica Tipologia")
@@ -618,6 +647,7 @@ class AdminWindow(QMainWindow):
             except Exception as exc:
                 QMessageBox.warning(dlg, "Dati non validi", str(exc))
 
+    # Apre la modifica per la tipologia di abbonamento selezionata.
     def _modifica_tipologia(self) -> None:
         row = self._tab_tipologie.currentRow()
         if row < 0 or row >= len(self._tipologie):
@@ -625,6 +655,7 @@ class AdminWindow(QMainWindow):
             return
         self._dialog_tipologia(self._tipologie[row])
 
+    # Elimina la tipologia selezionata se non associata ad abbonamenti esistenti.
     def _elimina_tipologia(self) -> None:
         row = self._tab_tipologie.currentRow()
         if row < 0 or row >= len(self._tipologie):
@@ -636,6 +667,7 @@ class AdminWindow(QMainWindow):
         except Exception as exc:
             QMessageBox.warning(self, "Errore", str(exc))
 
+    # Mostra nella tabella inferiore tutti gli abbonamenti del cliente scelto dal selettore.
     def _aggiorna_abbonamenti_cliente(self) -> None:
         id_cliente = self._cmb_abb_cliente.currentData()
         if id_cliente is None:
@@ -651,12 +683,14 @@ class AdminWindow(QMainWindow):
             self._tab_abbonamenti.setItem(idx, 3, QTableWidgetItem(abb.getDataScadenza().strftime("%d/%m/%Y")))
             self._tab_abbonamenti.setItem(idx, 4, QTableWidgetItem(abb.getStato().value))
 
+    # Restituisce l'abbonamento selezionato nella tabella del cliente.
     def _abbonamento_selezionato(self) -> Optional[Abbonamento]:
         row = self._tab_abbonamenti.currentRow()
         if row < 0 or row >= len(self._abbonamenti_cliente):
             return None
         return self._abbonamenti_cliente[row]
 
+    # Apre il dialogo per attivare un nuovo abbonamento sul cliente selezionato (RF10).
     def _attiva_abbonamento(self) -> None:
         id_cliente = self._cmb_abb_cliente.currentData()
         if id_cliente is None or not self._tipologie:
@@ -676,7 +710,8 @@ class AdminWindow(QMainWindow):
         buttons.accepted.connect(dlg.accept)
         buttons.rejected.connect(dlg.reject)
         form.addRow(buttons)
-        if dlg.exec() == QDialog.DialogCode.Accepted:
+        # Mantiene aperto il dialogo in caso di errore di validazione per non perdere i dati inseriti.
+        while dlg.exec() == QDialog.DialogCode.Accepted:
             try:
                 self._servizi.abbonamenti.attivaAbbonamento(
                     int(id_cliente),
@@ -684,9 +719,11 @@ class AdminWindow(QMainWindow):
                     data_inizio.date().toPyDate(),
                 )
                 self.aggiorna_tutto()
+                return
             except Exception as exc:
-                QMessageBox.warning(self, "Errore", str(exc))
+                QMessageBox.warning(dlg, "Errore", str(exc))
 
+    # Apre il dialogo per rinnovare l'abbonamento selezionato (RF10).
     def _rinnova_abbonamento(self) -> None:
         abb = self._abbonamento_selezionato()
         if abb is None or not self._tipologie:
@@ -706,13 +743,15 @@ class AdminWindow(QMainWindow):
         buttons.accepted.connect(dlg.accept)
         buttons.rejected.connect(dlg.reject)
         form.addRow(buttons)
-        if dlg.exec() == QDialog.DialogCode.Accepted:
+        while dlg.exec() == QDialog.DialogCode.Accepted:
             try:
                 self._servizi.abbonamenti.rinnovaAbbonamento(abb.getId(), int(cmb_tip.currentData()))
                 self.aggiorna_tutto()
+                return
             except Exception as exc:
-                QMessageBox.warning(self, "Errore", str(exc))
+                QMessageBox.warning(dlg, "Errore", str(exc))
 
+    # Apre il dialogo per prorogare la scadenza dell'abbonamento selezionato di N mesi (RF10).
     def _proroga_abbonamento(self) -> None:
         abb = self._abbonamento_selezionato()
         if abb is None:
@@ -729,13 +768,15 @@ class AdminWindow(QMainWindow):
         buttons.accepted.connect(dlg.accept)
         buttons.rejected.connect(dlg.reject)
         form.addRow(buttons)
-        if dlg.exec() == QDialog.DialogCode.Accepted:
+        while dlg.exec() == QDialog.DialogCode.Accepted:
             try:
                 self._servizi.abbonamenti.prorogaAbbonamento(abb.getId(), mesi.value())
                 self.aggiorna_tutto()
+                return
             except Exception as exc:
-                QMessageBox.warning(self, "Errore", str(exc))
+                QMessageBox.warning(dlg, "Errore", str(exc))
 
+    # Apre il dialogo per cambiare la tipologia di un abbonamento attivo (RF10).
     def _cambia_tipologia_abbonamento(self) -> None:
         abb = self._abbonamento_selezionato()
         if abb is None or not self._tipologie:
@@ -752,13 +793,15 @@ class AdminWindow(QMainWindow):
         buttons.accepted.connect(dlg.accept)
         buttons.rejected.connect(dlg.reject)
         form.addRow(buttons)
-        if dlg.exec() == QDialog.DialogCode.Accepted:
+        while dlg.exec() == QDialog.DialogCode.Accepted:
             try:
                 self._servizi.abbonamenti.cambiaTipologiaAbbonamento(abb.getId(), int(cmb_tip.currentData()))
                 self.aggiorna_tutto()
+                return
             except Exception as exc:
-                QMessageBox.warning(self, "Errore", str(exc))
+                QMessageBox.warning(dlg, "Errore", str(exc))
 
+    # Apre il dialogo per registrare una sospensione temporanea di un abbonamento attivo (RF9).
     def _sospendi_abbonamento(self) -> None:
         abb = self._abbonamento_selezionato()
         if abb is None:
@@ -779,7 +822,7 @@ class AdminWindow(QMainWindow):
         buttons.accepted.connect(dlg.accept)
         buttons.rejected.connect(dlg.reject)
         form.addRow(buttons)
-        if dlg.exec() == QDialog.DialogCode.Accepted:
+        while dlg.exec() == QDialog.DialogCode.Accepted:
             try:
                 self._servizi.abbonamenti.sospendi(
                     abb.getId(),
@@ -788,9 +831,11 @@ class AdminWindow(QMainWindow):
                     causale.text(),
                 )
                 self.aggiorna_tutto()
+                return
             except Exception as exc:
-                QMessageBox.warning(self, "Errore", str(exc))
+                QMessageBox.warning(dlg, "Errore", str(exc))
 
+    # Chiede conferma e imposta lo stato ANNULLATO sull'abbonamento selezionato (RF10).
     def _annulla_abbonamento(self) -> None:
         abb = self._abbonamento_selezionato()
         if abb is None:
@@ -804,6 +849,7 @@ class AdminWindow(QMainWindow):
 
     # --- Tab 4: Corsi, Lezioni e Turni (RF6, RF7) ---
 
+    # Costruisce la scheda per corsi, calendario lezioni e turni settimanali allenatori (RF6, RF7).
     def _build_tab_corsi_turni(self) -> QWidget:
         w = QWidget(self)
         layout = QVBoxLayout(w)
@@ -868,6 +914,7 @@ class AdminWindow(QMainWindow):
         layout.addWidget(box_turni)
         return w
 
+    # Ricarica tabelle corsi, lezioni in calendario e selettore allenatori per i turni.
     def _aggiorna_corsi_e_turni(self) -> None:
         self._corsi = self._servizi.corsiTurni.elencaCorsi()
         self._tab_corsi.setRowCount(len(self._corsi))
@@ -905,6 +952,7 @@ class AdminWindow(QMainWindow):
         self._cmb_turno_allenatore.blockSignals(False)
         self._aggiorna_turni_allenatore()
 
+    # Apre il modulo di creazione o modifica di un corso verificando allenatore e capienza (RF6).
     def _dialog_corso(self, corso: Optional[Corso]) -> None:
         if not self._allenatori:
             QMessageBox.information(self, "Dati mancanti", "Registrare almeno un allenatore prima di creare un corso.")
@@ -932,24 +980,21 @@ class AdminWindow(QMainWindow):
         buttons.accepted.connect(dlg.accept)
         buttons.rejected.connect(dlg.reject)
         form.addRow(buttons)
+        # Crea un oggetto Corso candidato per evitare mutazioni parziali se la validazione fallisce.
         while dlg.exec() == QDialog.DialogCode.Accepted:
             try:
                 id_all = int(cmb_all.currentData())
                 all_obj = next(a for a in self._allenatori if a.getId() == id_all)
-                if corso is None:
-                    c = Corso(all_obj, nome.text(), desc.text(), cap.value())
-                    self._servizi.corsiTurni.salvaCorso(c, id_all)
-                else:
-                    corso.setNomeCorso(nome.text())
-                    corso.setDescrizione(desc.text())
-                    corso.setCapienzaMassima(cap.value())
-                    corso.setAllenatore(all_obj)
-                    self._servizi.corsiTurni.salvaCorso(corso, id_all)
+                candidato = Corso(all_obj, nome.text(), desc.text(), cap.value())
+                if corso is not None:
+                    candidato.setId(corso.getId())
+                self._servizi.corsiTurni.salvaCorso(candidato, id_all)
                 self._aggiorna_corsi_e_turni()
                 return
             except Exception as exc:
                 QMessageBox.warning(dlg, "Dati non validi", str(exc))
 
+    # Apre il dialogo di modifica per il corso selezionato.
     def _modifica_corso(self) -> None:
         row = self._tab_corsi.currentRow()
         if row < 0 or row >= len(self._corsi):
@@ -957,6 +1002,7 @@ class AdminWindow(QMainWindow):
             return
         self._dialog_corso(self._corsi[row])
 
+    # Chiede conferma ed elimina il corso selezionato con le relative lezioni.
     def _elimina_corso(self) -> None:
         row = self._tab_corsi.currentRow()
         if row < 0 or row >= len(self._corsi):
@@ -968,6 +1014,7 @@ class AdminWindow(QMainWindow):
         except Exception as exc:
             QMessageBox.warning(self, "Errore", str(exc))
 
+    # Apre il dialogo per pianificare una nuova lezione per il corso selezionato (RF6).
     def _nuova_lezione(self) -> None:
         row = self._tab_corsi.currentRow()
         if row < 0 or row >= len(self._corsi):
@@ -984,14 +1031,16 @@ class AdminWindow(QMainWindow):
         buttons.accepted.connect(dlg.accept)
         buttons.rejected.connect(dlg.reject)
         form.addRow(buttons)
-        if dlg.exec() == QDialog.DialogCode.Accepted:
+        while dlg.exec() == QDialog.DialogCode.Accepted:
             try:
                 lez = Lezione(corso, dt.dateTime().toPyDateTime())
                 self._servizi.corsiTurni.salvaLezione(lez)
                 self._aggiorna_corsi_e_turni()
+                return
             except Exception as exc:
-                QMessageBox.warning(self, "Errore", str(exc))
+                QMessageBox.warning(dlg, "Errore", str(exc))
 
+    # Carica nella tabella i turni settimanali dell'allenatore scelto dal selettore.
     def _aggiorna_turni_allenatore(self) -> None:
         id_all = self._cmb_turno_allenatore.currentData()
         if id_all is None:
@@ -1007,6 +1056,7 @@ class AdminWindow(QMainWindow):
             self._tab_turni.setItem(idx, 3, QTableWidgetItem(t.getOraFine().strftime("%H:%M")))
             self._tab_turni.setItem(idx, 4, QTableWidgetItem(t.getMansione()))
 
+    # Apre il modulo per aggiungere o modificare un turno verificando assenza di sovrapposizioni (RF7).
     def _dialog_turno(self, turno: Optional[Turno]) -> None:
         id_all = self._cmb_turno_allenatore.currentData()
         if id_all is None:
@@ -1036,29 +1086,22 @@ class AdminWindow(QMainWindow):
         buttons.accepted.connect(dlg.accept)
         buttons.rejected.connect(dlg.reject)
         form.addRow(buttons)
+        # Crea un oggetto Turno candidato per non alterare il turno in memoria se la validazione fallisce.
         while dlg.exec() == QDialog.DialogCode.Accepted:
             try:
                 giorno = cmb_giorno.currentData()
                 t_in = ora_in.time().toPyTime()
                 t_fi = ora_fi.time().toPyTime()
-                if turno is None:
-                    t = Turno(all_obj, giorno, t_in, t_fi, mansione.text())
-                    self._servizi.corsiTurni.salvaTurno(all_obj.getId(), t)
-                else:
-                    turno.setGiorno(giorno)
-                    if t_in >= turno.getOraFine():
-                        turno.setOraFine(t_fi)
-                        turno.setOraInizio(t_in)
-                    else:
-                        turno.setOraInizio(t_in)
-                        turno.setOraFine(t_fi)
-                    turno.setMansione(mansione.text())
-                    self._servizi.corsiTurni.salvaTurno(all_obj.getId(), turno)
+                candidato = Turno(all_obj, giorno, t_in, t_fi, mansione.text())
+                if turno is not None:
+                    candidato.setId(turno.getId())
+                self._servizi.corsiTurni.salvaTurno(all_obj.getId(), candidato)
                 self._aggiorna_turni_allenatore()
                 return
             except Exception as exc:
                 QMessageBox.warning(dlg, "Dati non validi", str(exc))
 
+    # Apre il dialogo di modifica per il turno selezionato.
     def _modifica_turno(self) -> None:
         row = self._tab_turni.currentRow()
         if row < 0 or row >= len(self._turni):
@@ -1066,6 +1109,7 @@ class AdminWindow(QMainWindow):
             return
         self._dialog_turno(self._turni[row])
 
+    # Elimina il turno selezionato dell'allenatore corrente.
     def _elimina_turno(self) -> None:
         row = self._tab_turni.currentRow()
         if row < 0 or row >= len(self._turni):
@@ -1079,6 +1123,7 @@ class AdminWindow(QMainWindow):
 
     # --- Tab 5: Pagamenti e Ricevute (RF8, RF12, RF19) ---
 
+    # Costruisce la scheda per consultare, registrare pagamenti e aprire le ricevute PDF (RF8, RF12, RF19).
     def _build_tab_pagamenti(self) -> QWidget:
         w = QWidget(self)
         layout = QVBoxLayout(w)
@@ -1105,6 +1150,7 @@ class AdminWindow(QMainWindow):
         layout.addWidget(self._tab_pagamenti)
         return w
 
+    # Aggiorna il filtro clienti della scheda pagamenti e ricarica la tabella.
     def _aggiorna_pagamenti_filtro(self) -> None:
         self._cmb_pag_cliente.blockSignals(True)
         prev = self._cmb_pag_cliente.currentData()
@@ -1119,6 +1165,7 @@ class AdminWindow(QMainWindow):
         self._cmb_pag_cliente.blockSignals(False)
         self._aggiorna_pagamenti()
 
+    # Carica lo storico cronologico dei pagamenti filtrato o globale.
     def _aggiorna_pagamenti(self) -> None:
         id_cli = self._cmb_pag_cliente.currentData()
         id_val = int(id_cli) if id_cli is not None else 0
@@ -1134,6 +1181,7 @@ class AdminWindow(QMainWindow):
             self._tab_pagamenti.setItem(idx, 5, QTableWidgetItem(p.getCausale()))
             self._tab_pagamenti.setItem(idx, 6, QTableWidgetItem(p.getEsito().value))
 
+    # Apre il modulo per registrare un nuovo pagamento intestato a un cliente (RF12).
     def _registra_pagamento(self) -> None:
         if not self._clienti:
             QMessageBox.information(self, "Dati mancanti", "Nessun cliente registrato.")
@@ -1162,7 +1210,7 @@ class AdminWindow(QMainWindow):
         buttons.accepted.connect(dlg.accept)
         buttons.rejected.connect(dlg.reject)
         form.addRow(buttons)
-        if dlg.exec() == QDialog.DialogCode.Accepted:
+        while dlg.exec() == QDialog.DialogCode.Accepted:
             try:
                 self._servizi.pagamenti.registraPagamento(
                     {
@@ -1174,9 +1222,11 @@ class AdminWindow(QMainWindow):
                     }
                 )
                 self._aggiorna_pagamenti()
+                return
             except Exception as exc:
-                QMessageBox.warning(self, "Errore", str(exc))
+                QMessageBox.warning(dlg, "Errore", str(exc))
 
+    # Compone e apre la finestra di anteprima, stampa ed esportazione PDF della ricevuta (UC8).
     def _visualizza_ricevuta(self) -> None:
         row = self._tab_pagamenti.currentRow()
         if row < 0 or row >= len(self._pagamenti):
@@ -1190,6 +1240,7 @@ class AdminWindow(QMainWindow):
 
     # --- Tab 6: Statistiche, Scadenze e Backup (RF20, RF21, RF22, RF23) ---
 
+    # Costruisce la scheda con statistiche incassi/occupazione, scadenze e backup/ripristino (RF20-RF23).
     def _build_tab_sistema(self) -> QWidget:
         w = QWidget(self)
         layout = QVBoxLayout(w)
@@ -1269,6 +1320,7 @@ class AdminWindow(QMainWindow):
         layout.addWidget(box_bkp)
         return w
 
+    # Calcola e mostra il totale degli incassi mensili confermati (RF20).
     def _calcola_incassi(self) -> None:
         try:
             tot = self._servizi.statistiche.reportIncassiMensili(
@@ -1278,6 +1330,7 @@ class AdminWindow(QMainWindow):
         except Exception as exc:
             QMessageBox.warning(self, "Errore", str(exc))
 
+    # Calcola e mostra il tasso medio di occupazione dei corsi nell'intervallo scelto (RF20).
     def _calcola_occupazione(self) -> None:
         try:
             rep = self._servizi.statistiche.statisticheOccupazione(
@@ -1290,6 +1343,7 @@ class AdminWindow(QMainWindow):
         except Exception as exc:
             QMessageBox.warning(self, "Errore", str(exc))
 
+    # Avvia manualmente la scansione scadenze e la generazione degli avvisi (RF21, RF22).
     def _esegui_verifica_scadenze(self) -> None:
         try:
             self._servizi.scadenze.verificaScadenze(date.today())
@@ -1298,7 +1352,10 @@ class AdminWindow(QMainWindow):
         except Exception as exc:
             QMessageBox.warning(self, "Errore", str(exc))
 
+    # Ricarica l'elenco delle copie di sicurezza e riallinea l'orario pianificato nella UI (RF23).
     def _aggiorna_backup(self) -> None:
+        orario = self._servizi.backup.getOrarioPianificato()
+        self._time_backup.setTime(QTime(orario.hour, orario.minute))
         self._copie_backup = self._servizi.backup.elencaCopie()
         self._tab_backup.setRowCount(len(self._copie_backup))
         for idx, b in enumerate(self._copie_backup):
@@ -1307,6 +1364,7 @@ class AdminWindow(QMainWindow):
             self._tab_backup.setItem(idx, 2, QTableWidgetItem(b.getNomeFile()))
             self._tab_backup.setItem(idx, 3, QTableWidgetItem(str(b.getDimensione())))
 
+    # Salva il nuovo orario giornaliero del backup automatico (RF23).
     def _salva_orario_backup(self) -> None:
         try:
             t = self._time_backup.time()
@@ -1315,6 +1373,7 @@ class AdminWindow(QMainWindow):
         except Exception as exc:
             QMessageBox.warning(self, "Errore", str(exc))
 
+    # Avvia immediatamente un backup completo del database SQLite (RF23).
     def _esegui_backup_ora(self) -> None:
         try:
             self._servizi.backup.eseguiBackupPianificato(datetime.now())
@@ -1323,6 +1382,7 @@ class AdminWindow(QMainWindow):
         except Exception as exc:
             QMessageBox.warning(self, "Errore", str(exc))
 
+    # Ripristina il database dalla copia di backup selezionata previa conferma (RF23).
     def _ripristina_backup(self) -> None:
         row = self._tab_backup.currentRow()
         if row < 0 or row >= len(self._copie_backup):
@@ -1343,6 +1403,7 @@ class AdminWindow(QMainWindow):
         except Exception as exc:
             QMessageBox.warning(self, "Errore", str(exc))
 
+    # Aggiorna tutte le tabelle, i selettori e i dati di sistema dell'area amministratore.
     def aggiorna_tutto(self) -> None:
         self._aggiorna_clienti()
         self._aggiorna_allenatori()

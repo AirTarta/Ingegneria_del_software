@@ -11,11 +11,14 @@ from decimal import Decimal
 from app.amministrazione.models import StatoAbbonamento, StatoPagamento
 from app.attivita.models import Corso, GiornoSettimana, Lezione, StatoPrenotazione, Turno
 from app.persistence.archivio_sqlite import ArchivioSQLite
-from app.utente.models import Allenatore, Amministratore, Cliente, DocumentoCliente
+from app.sistema.models import TipoAvviso
+from app.utente.models import Account, Allenatore, Amministratore, Cliente, DocumentoCliente
 from main import costruisciServizi
 
 
+# Suite di test di integrazione end-to-end su database SQLite isolato per singolo caso di test.
 class TestIntegrazioneSQLite(unittest.TestCase):
+    # Prepara una directory temporanea, un archivio SQLite pulito e l'intero grafo di servizi.
     def setUp(self) -> None:
         self._tmp_dir = tempfile.TemporaryDirectory()
         self.db_path = os.path.join(self._tmp_dir.name, "palestra_test.sqlite")
@@ -23,10 +26,12 @@ class TestIntegrazioneSQLite(unittest.TestCase):
         self.archivio = ArchivioSQLite(self.db_path)
         self.servizi = costruisciServizi(self.archivio, self.backup_dir)
 
+    # Chiude la connessione SQLite e rimuove i file temporanei a fine test.
     def tearDown(self) -> None:
         self.archivio.chiudi()
         self._tmp_dir.cleanup()
 
+    # Crea e autentica l'amministratore iniziale, piu' un cliente e un allenatore di base.
     def _setup_admin_e_utenti(self) -> tuple[Cliente, Allenatore]:
         admin = Amministratore("Admin", "Sistema", "admin@palestra.it", "3330000001")
         self.servizi.autenticazione.configuraAmministratoreIniziale(admin, "admin", "AdminPass123!")
@@ -43,6 +48,7 @@ class TestIntegrazioneSQLite(unittest.TestCase):
         self.servizi.anagrafica.creaOAggiornaAccount(allenatore.getId(), "luca", "LucaPass1!")
         return cliente, allenatore
 
+    # Verifica primo avvio (UC1), hashing password (RNF4), login e controllo permessi per ruolo.
     def test_autenticazione_primo_avvio_e_permessi_ruolo_rf1_rnf4(self) -> None:
         self.assertTrue(self.servizi.autenticazione.verificaPrimoAvvio())
         cliente, _ = self._setup_admin_e_utenti()
@@ -61,6 +67,7 @@ class TestIntegrazioneSQLite(unittest.TestCase):
         letto = self.servizi.anagrafica.consultaCliente(cliente.getId())
         self.assertEqual(letto.getEmail(), "mario@palestra.it")
 
+    # Verifica attivazione, proroga, sospensione manuale e cambio tipologia abbonamenti (RF9, RF10).
     def test_abbonamenti_sospensione_e_ricalcolo_scadenze_rf9_rf10(self) -> None:
         cliente, _ = self._setup_admin_e_utenti()
         mensile = self.servizi.abbonamenti.creaTipologiaAbbonamento("Mensile", 30, 49.90)
@@ -89,6 +96,7 @@ class TestIntegrazioneSQLite(unittest.TestCase):
         abb2 = self.servizi.abbonamenti.cambiaTipologiaAbbonamento(abb2.getId(), annuale.getId())
         self.assertEqual(abb2.getDataScadenza(), date(2026, 3, 1) + timedelta(days=365))
 
+    # Verifica sospensione medica automatica, avviso e riattivazione con nuovo certificato (RF21, RF22).
     def test_verifica_scadenze_sospensione_medica_e_avvisi_rf21_rf22(self) -> None:
         cliente, _ = self._setup_admin_e_utenti()
         annuale = self.servizi.abbonamenti.creaTipologiaAbbonamento("Annuale", 365, 400.0)
@@ -123,6 +131,7 @@ class TestIntegrazioneSQLite(unittest.TestCase):
         assert abb_riattivato is not None
         self.assertEqual(abb_riattivato.getStato(), StatoAbbonamento.ATTIVO)
 
+    # Verifica prenotazione lezione, blocco per capienza piena e ripristino posto su disdetta (RF14, RF15).
     def test_prenotazioni_capienza_e_disdetta_rf14_rf15(self) -> None:
         cliente1, allenatore = self._setup_admin_e_utenti()
         cliente2 = self.servizi.anagrafica.salvaCliente(
@@ -148,6 +157,7 @@ class TestIntegrazioneSQLite(unittest.TestCase):
         pren2 = self.servizi.prenotazioni.prenotaLezione(cliente2.getId(), lezione.getId())
         self.assertEqual(pren2.getStato(), StatoPrenotazione.CONFERMATA)
 
+    # Verifica registrazione pagamento, generazione ricevuta PDF e report incassi mensili (RF8, RF12, RF20).
     def test_pagamenti_ricevuta_e_statistiche_rf8_rf12_rf20(self) -> None:
         cliente, _ = self._setup_admin_e_utenti()
         oggi = date.today()
@@ -166,6 +176,7 @@ class TestIntegrazioneSQLite(unittest.TestCase):
         totale = self.servizi.statistiche.reportIncassiMensili(oggi.year, oggi.month)
         self.assertEqual(totale, Decimal("65.50"))
 
+    # Verifica turni allenatore, scheda allenamento e ciclo completo di backup/ripristino (RF7, RF16, RF23).
     def test_turni_schede_e_backup_ripristino_rf7_rf16_rf23(self) -> None:
         cliente, allenatore = self._setup_admin_e_utenti()
         turno = self.servizi.corsiTurni.salvaTurno(
@@ -191,3 +202,173 @@ class TestIntegrazioneSQLite(unittest.TestCase):
         self.servizi.backup.ripristinaCopia(copia)
         self.assertIsNone(self.archivio.trovaCliente(cliente_extra.getId()))
         self.assertIsNotNone(self.archivio.trovaCliente(cliente.getId()))
+
+    # Regressione Bug 1: rinnovo su abbonamento SCADUTO deve aggiornare inizio/scadenza da oggi e tornare ATTIVO.
+    def test_regressione_rinnovo_abbonamento_scaduto_bug1(self) -> None:
+        cliente, _ = self._setup_admin_e_utenti()
+        mensile = self.servizi.abbonamenti.creaTipologiaAbbonamento("Mensile", 30, 49.90)
+        oggi = date.today()
+        abb = self.servizi.abbonamenti.attivaAbbonamento(
+            cliente.getId(), mensile.getId(), oggi - timedelta(days=90)
+        )
+        # Porta l'abbonamento in stato SCADUTO tramite verifica scadenze
+        self.servizi.scadenze.verificaScadenze(oggi)
+        abb_scaduto = self.servizi.abbonamenti.consultaAbbonamento(abb.getId())
+        assert abb_scaduto is not None
+        self.assertEqual(abb_scaduto.getStato(), StatoAbbonamento.SCADUTO)
+
+        # Rinnovo dopo la vecchia scadenza (invariante dataInizio <= dataScadenza preservato)
+        rinnovato = self.servizi.abbonamenti.rinnovaAbbonamento(abb.getId(), mensile.getId())
+        self.assertEqual(rinnovato.getStato(), StatoAbbonamento.ATTIVO)
+        self.assertEqual(rinnovato.getDataInizio(), oggi)
+        self.assertEqual(rinnovato.getDataScadenza(), mensile.calcolaScadenza(oggi))
+
+        # Verifica edge case trovaUltimoCertificatoMedico: un documento con scadenza valorizzata prevale su NULL
+        cert_valido = DocumentoCliente(cliente, DocumentoCliente.TIPO_CERTIFICATO_MEDICO, b"%PDF-1.4", oggi + timedelta(days=60))
+        self.archivio.salvaDocumentoCliente(cliente.getId(), cert_valido)
+        self.archivio._conn.execute(
+            "INSERT INTO DocumentoCliente (idCliente, tipo, contenuto, dataCaricamento, dataScadenza) VALUES (?, ?, ?, ?, NULL)",
+            (cliente.getId(), DocumentoCliente.TIPO_CERTIFICATO_MEDICO, b"%PDF-null", oggi.isoformat()),
+        )
+        self.archivio._conn.commit()
+        ultimo = self.archivio.trovaUltimoCertificatoMedico(cliente.getId())
+        assert ultimo is not None
+        self.assertEqual(ultimo.getDataScadenza(), oggi + timedelta(days=60))
+
+    # Regressione Bug 2: periodo sospensione fuori validita' rifiutato e coesistenza sospensione manuale + medica.
+    def test_regressione_sospensione_periodo_e_rimozione_medica_bug2(self) -> None:
+        cliente, _ = self._setup_admin_e_utenti()
+        annuale = self.servizi.abbonamenti.creaTipologiaAbbonamento("Annuale", 365, 400.0)
+        oggi = date.today()
+        abb = self.servizi.abbonamenti.attivaAbbonamento(cliente.getId(), annuale.getId(), oggi - timedelta(days=30))
+
+        # Sospensione completamente fuori dal periodo di validita' deve fallire
+        with self.assertRaises(ValueError):
+            self.servizi.abbonamenti.sospendi(
+                abb.getId(), oggi - timedelta(days=200), oggi - timedelta(days=190), "Fuori validita"
+            )
+
+        # Registra sospensione manuale attiva che copre la data odierna
+        self.servizi.abbonamenti.sospendi(
+            abb.getId(), oggi - timedelta(days=5), oggi + timedelta(days=10), "Viaggio"
+        )
+        # Certificato scaduto da oltre 7 giorni -> aggiunge anche sospensione medica
+        cert_old = DocumentoCliente(cliente, "Certificato Medico", b"%PDF-1.4", oggi - timedelta(days=15))
+        self.archivio.salvaDocumentoCliente(cliente.getId(), cert_old)
+        self.servizi.abbonamenti.aggiornaPerScadenze(cliente.getId(), oggi, cert_old.getDataScadenza())
+
+        # Rimozione sospensione medica mentre quella manuale e' ancora attiva -> stato resta SOSPESO
+        self.servizi.abbonamenti.rimuoviSospensioneMedica(cliente.getId())
+        abb_dopo = self.servizi.abbonamenti.consultaAbbonamento(abb.getId())
+        assert abb_dopo is not None
+        self.assertEqual(abb_dopo.getStato(), StatoAbbonamento.SOSPESO)
+
+    # Regressione Bug 3 e Bug 4: riduzione capienza corso sotto posti prenotati bloccata e delete cliente libera posti.
+    def test_regressione_capienza_corso_e_eliminazione_cliente_bug3_bug4(self) -> None:
+        cliente1, allenatore = self._setup_admin_e_utenti()
+        cliente2 = self.servizi.anagrafica.salvaCliente(
+            Cliente("Giulia", "Verdi", "giulia@palestra.it", "3339998888")
+        )
+        corso = self.servizi.corsiTurni.salvaCorso(Corso(allenatore, "Crossfit", "Intenso", 3), allenatore.getId())
+        lez = self.servizi.corsiTurni.salvaLezione(Lezione(corso, datetime.now() + timedelta(days=2)))
+        self.servizi.prenotazioni.prenotaLezione(cliente1.getId(), lez.getId())
+        self.servizi.prenotazioni.prenotaLezione(cliente2.getId(), lez.getId())
+
+        # Ridurre capienza da 3 a 1 con 2 prenotazioni confermate deve fallire (Bug 3)
+        corso_ridotto = Corso(allenatore, "Crossfit", "Intenso", 1)
+        corso_ridotto.setId(corso.getId())
+        with self.assertRaises(ValueError):
+            self.servizi.corsiTurni.salvaCorso(corso_ridotto, allenatore.getId())
+
+        # Eliminazione cliente1 deve decrementare postiPrenotati della lezione da 2 a 1 (Bug 4)
+        self.servizi.anagrafica.eliminaProfilo(cliente1.getId())
+        lez_agg = self.archivio.trovaLezione(lez.getId())
+        assert lez_agg is not None
+        self.assertEqual(lez_agg.getPostiPrenotati(), 1)
+
+    # Regressione Bug 5: deduplicazione avvisi multi-giorno, promemoria lezioni e solleciti pagamenti (RF22).
+    def test_regressione_avvisi_deduplicazione_promemoria_e_solleciti_bug5(self) -> None:
+        cliente, allenatore = self._setup_admin_e_utenti()
+        oggi = date(2026, 6, 1)
+        mensile = self.servizi.abbonamenti.creaTipologiaAbbonamento("Mensile", 30, 50.0)
+        self.servizi.abbonamenti.attivaAbbonamento(cliente.getId(), mensile.getId(), date(2026, 5, 5))
+
+        # Certificato in scadenza fra 10 giorni (emette PROMEMORIA)
+        cert = DocumentoCliente(cliente, "Certificato Medico", b"%PDF-1.4", oggi + timedelta(days=10))
+        self.archivio.salvaDocumentoCliente(cliente.getId(), cert)
+
+        # Lezione prenotata per il giorno successivo -> promemoria lezione
+        corso = self.servizi.corsiTurni.salvaCorso(Corso(allenatore, "Yoga", "Relax", 10), allenatore.getId())
+        lez = self.servizi.corsiTurni.salvaLezione(Lezione(corso, datetime(2026, 6, 2, 18, 0)))
+        self.servizi.prenotazioni.prenotaLezione(cliente.getId(), lez.getId())
+
+        # Pagamento in attesa -> sollecito di pagamento
+        self.servizi.pagamenti.registraPagamento({
+            "idCliente": cliente.getId(),
+            "importo": 50.0,
+            "metodoPagamento": "Bonifico",
+            "causale": "Quota Giugno",
+            "dataPagamento": oggi,
+            "esito": StatoPagamento.IN_ATTESA,
+        })
+
+        creati_g1 = self.servizi.scadenze.generaAvvisi(cliente.getId(), oggi)
+        self.assertGreaterEqual(creati_g1, 4)
+        # Giorno successivo: nessun duplicato per gli stessi eventi
+        creati_g2 = self.servizi.scadenze.generaAvvisi(cliente.getId(), oggi + timedelta(days=1))
+        self.assertEqual(creati_g2, 0)
+
+        # Dopo la scadenza dell'abbonamento/certificato viene emesso anche TipoAvviso.SCADENZA
+        self.servizi.scadenze.verificaScadenze(date(2026, 6, 20))
+        avvisi = self.servizi.scadenze.elencaAvvisiCliente(cliente.getId())
+        tipi = {a.getTipo() for a in avvisi}
+        self.assertIn(TipoAvviso.PROMEMORIA, tipi)
+        self.assertIn(TipoAvviso.SCADENZA, tipi)
+        self.assertTrue(any("Promemoria lezione" in a.getOggetto() for a in avvisi))
+        self.assertTrue(any("Sollecito pagamento" in a.getOggetto() for a in avvisi))
+
+    # Regressione Bug 6: dopo ripristinaCopia lo storico backup conserva la copia e ricarica ConfigurazioneBackup.
+    def test_regressione_backup_storico_e_configurazione_bug6(self) -> None:
+        self._setup_admin_e_utenti()
+        self.servizi.backup.configuraOrario(time(3, 30))
+        copia = self.servizi.backup.eseguiBackupPianificato(datetime(2026, 6, 1, 3, 30))
+
+        # Cambia configurazione dopo il backup e poi ripristina
+        self.servizi.backup.configuraOrario(time(22, 15))
+        self.assertEqual(self.servizi.backup.getOrarioPianificato(), time(22, 15))
+
+        self.servizi.backup.ripristinaCopia(copia)
+        # L'orario in memoria torna a 03:30 e la copia ripristinata rimane visibile nello storico
+        self.assertEqual(self.servizi.backup.getOrarioPianificato(), time(3, 30))
+        copie = self.servizi.backup.elencaCopie()
+        self.assertTrue(any(c.getNomeFile() == copia.getNomeFile() for c in copie))
+
+    # Regressione Bug 7 (RNF5): violazioni SQLite tradotte in ValueError chiari in italiano.
+    def test_regressione_errori_sqlite_in_italiano_bug7_rnf5(self) -> None:
+        cliente, allenatore = self._setup_admin_e_utenti()
+        # Username duplicato -> ValueError in italiano
+        with self.assertRaises(ValueError) as ctx_user:
+            self.servizi.anagrafica.creaOAggiornaAccount(allenatore.getId(), "mario", "AltraPass1!")
+        self.assertIn("username", str(ctx_user.exception).lower())
+
+        # Eliminazione tipologia referenziata da un abbonamento -> ValueError in italiano
+        tip = self.servizi.abbonamenti.creaTipologiaAbbonamento("Mensile", 30, 50.0)
+        self.servizi.abbonamenti.attivaAbbonamento(cliente.getId(), tip.getId(), date(2026, 6, 1))
+        with self.assertRaises(ValueError) as ctx_tip:
+            self.servizi.abbonamenti.eliminaTipologiaAbbonamento(tip.getId())
+        self.assertIn("abbonamenti", str(ctx_tip.exception).lower())
+
+        # Eliminazione allenatore titolare di un corso -> ValueError in italiano
+        self.servizi.corsiTurni.salvaCorso(Corso(allenatore, "Boxe", "Base", 10), allenatore.getId())
+        with self.assertRaises(ValueError) as ctx_all:
+            self.servizi.anagrafica.eliminaProfilo(allenatore.getId())
+        self.assertIn("corsi", str(ctx_all.exception).lower())
+
+        # Account su profilo inesistente -> ValueError in italiano
+        acc = Account.creaDaPasswordInChiaro("fantasma", "Pass1234!")
+        with self.assertRaises(ValueError):
+            self.archivio.salvaAccount(99999, acc)
+
+
+if __name__ == "__main__":
+    unittest.main()
