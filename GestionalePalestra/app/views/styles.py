@@ -1,10 +1,12 @@
-# Foglio di stile QSS e componenti grafici condivisi per l'interfaccia PyQt6 (RNF3, RNF5).
+# Foglio di stile QSS e helper grafici fedeli al design Figma (palette Verde Bosco + Smeraldo).
 
 from __future__ import annotations
 
-from typing import Callable, Optional
+import os
+from typing import Optional
 
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import QSize, Qt
+from PyQt6.QtGui import QIcon
 from PyQt6.QtWidgets import (
     QFrame,
     QHBoxLayout,
@@ -15,270 +17,621 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
+PERCORSO_VIEWS = os.path.dirname(os.path.abspath(__file__))
+PERCORSO_UI = os.path.join(PERCORSO_VIEWS, "ui")
+PERCORSO_ASSETS = os.path.join(PERCORSO_VIEWS, "assets")
+_URL_CHEVRON_DOWN = os.path.join(PERCORSO_ASSETS, "chevron_down.svg").replace("\\", "/")
+_URL_CHEVRON_UP = os.path.join(PERCORSO_ASSETS, "chevron_up.svg").replace("\\", "/")
 
-# Foglio di stile globale moderno (palette Slate + Indigo) applicato all'intera QApplication.
+
+# Restituisce il percorso assoluto di un file .ui nella cartella app/views/ui.
+def percorso_ui(nome_file: str) -> str:
+    return os.path.join(PERCORSO_UI, nome_file)
+
+
+# Carica un'icona SVG locale dalla cartella app/views/assets se presente e non vuota.
+def carica_icona(nome_svg: str) -> QIcon:
+    p = os.path.join(PERCORSO_ASSETS, nome_svg)
+    if os.path.isfile(p) and os.path.getsize(p) > 0:
+        return QIcon(p)
+    return QIcon()
+
+
+# Foglio di stile globale QSS tradotto dai token del progetto Figma Gestionale Palestra.
 TEMA_GLOBALE_QSS = (
     "QMainWindow, QDialog {\n"
-    "    background-color: #F4F6F9;\n"
-    "    color: #0F172A;\n"
+    "    background-color: #F5F7F6;\n"
+    "    color: #182F2A;\n"
     "    font-family: 'Segoe UI', 'Inter', Arial, sans-serif;\n"
     "    font-size: 13px;\n"
     "}\n"
     "QWidget {\n"
-    "    color: #0F172A;\n"
+    "    color: #182F2A;\n"
     "    font-family: 'Segoe UI', 'Inter', Arial, sans-serif;\n"
     "    font-size: 13px;\n"
     "}\n"
-    "QFrame#HeaderBar {\n"
-    "    background-color: #1E293B;\n"
-    "    border-radius: 10px;\n"
+    "/* --- Pannello sinistro Login e Sidebar di navigazione (#112F2B) --- */\n"
+    "QFrame#WelcomePanel, QFrame#Sidebar {\n"
+    "    background-color: #112F2B;\n"
+    "    border: none;\n"
     "}\n"
-    "QLabel#HeaderTitle {\n"
+    "QLabel#BrandTitle, QLabel#lblBrand {\n"
     "    color: #FFFFFF;\n"
-    "    font-size: 17px;\n"
+    "    font-size: 26px;\n"
+    "    font-weight: 700;\n"
+    "    background: transparent;\n"
+    "}\n"
+    "QLabel#BrandSubtitle {\n"
+    "    color: #A8C4BA;\n"
+    "    font-size: 9px;\n"
+    "    font-weight: 600;\n"
+    "    letter-spacing: 0.8px;\n"
+    "    background: transparent;\n"
+    "}\n"
+    "QLabel#HeroTitle, QLabel#lblHeroTitle {\n"
+    "    color: #FFFFFF;\n"
+    "    font-size: 36px;\n"
+    "    font-weight: 700;\n"
+    "    background: transparent;\n"
+    "}\n"
+    "QLabel#HeroSubtitle, QLabel#lblHeroSub {\n"
+    "    color: #BED0C6;\n"
+    "    font-size: 15px;\n"
+    "    background: transparent;\n"
+    "}\n"
+    "QLabel#HeroFooter, QLabel#lblHeroFooter, QLabel#SidebarFooter {\n"
+    "    color: #A8C4BA;\n"
+    "    font-size: 11px;\n"
+    "    background: transparent;\n"
+    "}\n"
+    "QLabel#SidebarSection {\n"
+    "    color: #A8C4BA;\n"
+    "    font-size: 10px;\n"
+    "    font-weight: 700;\n"
+    "    letter-spacing: 0.6px;\n"
+    "    padding-left: 8px;\n"
+    "    background: transparent;\n"
+    "}\n"
+    "QFrame#SidebarSeparator {\n"
+    "    background-color: #325247;\n"
+    "    max-height: 1px;\n"
+    "    min-height: 1px;\n"
+    "    border: none;\n"
+    "}\n"
+    "QPushButton[nav='true'] {\n"
+    "    background-color: transparent;\n"
+    "    color: #E1ECE6;\n"
+    "    border: none;\n"
+    "    border-radius: 7px;\n"
+    "    padding: 10px 12px;\n"
+    "    text-align: left;\n"
+    "    font-size: 12px;\n"
+    "    font-weight: 500;\n"
+    "}\n"
+    "QPushButton[nav='true']:hover {\n"
+    "    background-color: #1B4039;\n"
+    "}\n"
+    "QPushButton[nav='true']:checked {\n"
+    "    background-color: #254B40;\n"
+    "    color: #D6EE92;\n"
     "    font-weight: 700;\n"
     "}\n"
-    "QLabel#HeaderSubtitle {\n"
-    "    color: #CBD5E1;\n"
+    "/* --- Barra superiore bianca e area operativa (#F5F7F6) --- */\n"
+    "QFrame#Workspace, QFrame#LoginArea {\n"
+    "    background-color: #F5F7F6;\n"
+    "    border: none;\n"
+    "}\n"
+    "QFrame#TopBar {\n"
+    "    background-color: #FFFFFF;\n"
+    "    border-bottom: 1px solid #DFE7E3;\n"
+    "}\n"
+    "QLabel#BreadcrumbRole, QLabel[cssClass='BreadcrumbRole'] {\n"
+    "    color: #62756F;\n"
     "    font-size: 12px;\n"
     "}\n"
-    "QLabel#RoleBadge {\n"
-    "    background-color: #2563EB;\n"
-    "    color: #FFFFFF;\n"
-    "    font-size: 11px;\n"
-    "    font-weight: 700;\n"
-    "    padding: 4px 10px;\n"
-    "    border-radius: 10px;\n"
+    "QLabel#BreadcrumbSep, QLabel[cssClass='BreadcrumbSep'] {\n"
+    "    color: #A6B4AE;\n"
+    "    font-size: 12px;\n"
     "}\n"
-    "QLabel#RoleBadge[role='ALLENATORE'] {\n"
-    "    background-color: #0F766E;\n"
-    "}\n"
-    "QLabel#RoleBadge[role='CLIENTE'] {\n"
-    "    background-color: #4F46E5;\n"
-    "}\n"
-    "QFrame#KpiCard {\n"
-    "    background-color: #FFFFFF;\n"
-    "    border: 1px solid #E2E8F0;\n"
-    "    border-radius: 10px;\n"
-    "}\n"
-    "QLabel#KpiLabel {\n"
-    "    color: #64748B;\n"
-    "    font-size: 11px;\n"
+    "QLabel#BreadcrumbCurrent, QLabel[cssClass='BreadcrumbCurrent'] {\n"
+    "    color: #182F2A;\n"
+    "    font-size: 12px;\n"
     "    font-weight: 600;\n"
     "}\n"
-    "QLabel#KpiValue {\n"
-    "    color: #0F172A;\n"
-    "    font-size: 20px;\n"
+    "QLabel#TopUserName, QLabel[cssClass='TopUserName'] {\n"
+    "    color: #182F2A;\n"
+    "    font-size: 12px;\n"
+    "    font-weight: 600;\n"
+    "}\n"
+    "QLabel#TopUserRole, QLabel[cssClass='TopUserRole'] {\n"
+    "    color: #62756F;\n"
+    "    font-size: 10px;\n"
+    "}\n"
+    "/* --- Titoli pagina e Card bianche (#FFFFFF / #DFE7E3) --- */\n"
+    "QLabel#PageTitle, QLabel[cssClass='PageTitle'], QLabel#lblTitleClienti, QLabel#lblTitleSchede, QLabel#lblTitleCalendario {\n"
+    "    color: #182F2A;\n"
+    "    font-size: 26px;\n"
     "    font-weight: 700;\n"
     "}\n"
-    "QFrame#LoginBanner {\n"
-    "    background-color: #1E293B;\n"
+    "QLabel#PageSubtitle, QLabel[cssClass='PageSubtitle'], QLabel#lblSubClienti, QLabel#lblSubSchede, QLabel#lblSalutoCliente {\n"
+    "    color: #62756F;\n"
+    "    font-size: 13px;\n"
+    "}\n"
+    "QLabel#SectionTitle, QLabel[cssClass='SectionTitle'], QLabel#lblTitListaCli, QLabel#lblMeseSettimana, QLabel#lblTitTuePren {\n"
+    "    color: #182F2A;\n"
+    "    font-size: 16px;\n"
+    "    font-weight: 700;\n"
+    "}\n"
+    "QLabel#FieldLabel, QLabel[cssClass='FieldLabel'] {\n"
+    "    color: #182F2A;\n"
+    "    font-size: 12px;\n"
+    "    font-weight: 600;\n"
+    "}\n"
+    "QLabel#MutedLabel, QLabel[cssClass='MutedLabel'] {\n"
+    "    color: #62756F;\n"
+    "    font-size: 11px;\n"
+    "}\n"
+    "QLabel#MicroLabel, QLabel[cssClass='MicroLabel'] {\n"
+    "    color: #62756F;\n"
+    "    font-size: 10px;\n"
+    "    font-weight: 600;\n"
+    "}\n"
+    "QFrame#Card, QFrame#LoginCard, QFrame#KpiCard, QFrame[cssClass='Card'], QFrame[cssClass='KpiCard'],\n"
+    "QFrame#kpiCardTotale, QFrame#kpiCardAttivi, QFrame#kpiCardScadenza, QFrame#kpiCardCert,\n"
+    "QFrame#cardElencoClienti, QFrame#cardDettaglioCliente,\n"
+    "QFrame#cardSelezionaCliente, QFrame#cardEditorScheda,\n"
+    "QFrame#cardTuoAbbonamento, QFrame#cardSelettoreSettimana, QFrame#cardTuePrenotazioni {\n"
+    "    background-color: #FFFFFF;\n"
+    "    border: 1px solid #DFE7E3;\n"
     "    border-radius: 10px;\n"
     "}\n"
-    "QLabel#LoginTitle {\n"
-    "    color: #FFFFFF;\n"
-    "    font-size: 18px;\n"
-    "    font-weight: 700;\n"
+    "QFrame#cardTuoCertificato, QFrame[cssClass='AlertBoxAmber'] {\n"
+    "    background-color: #FFF7E4;\n"
+    "    border: 1px solid #EEDCB3;\n"
+    "    border-radius: 10px;\n"
     "}\n"
-    "QLabel#LoginSubtitle {\n"
-    "    color: #CBD5E1;\n"
-    "    font-size: 12px;\n"
+    "QWidget#contenutoLezioniGiorno {\n"
+    "    background-color: #F5F7F6;\n"
+    "}\n"
+    "QWidget#contenutoTuePrenotazioni {\n"
+    "    background-color: #FFFFFF;\n"
     "}\n"
     "QFrame#LoginCard {\n"
-    "    background-color: #FFFFFF;\n"
-    "    border: 1px solid #E2E8F0;\n"
-    "    border-radius: 10px;\n"
+    "    border-radius: 12px;\n"
     "}\n"
-    "QTabWidget::pane {\n"
-    "    background-color: #FFFFFF;\n"
-    "    border: 1px solid #E2E8F0;\n"
-    "    border-radius: 10px;\n"
-    "    padding: 8px;\n"
-    "    top: -1px;\n"
+    "QFrame#BannerSoftGreen, QFrame[cssClass='BannerSoftGreen'] {\n"
+    "    background-color: #EAF2EA;\n"
+    "    border: 1px solid #D3E3D5;\n"
+    "    border-radius: 8px;\n"
     "}\n"
-    "QTabBar::tab {\n"
-    "    background-color: #E2E8F0;\n"
-    "    color: #334155;\n"
-    "    padding: 8px 16px;\n"
-    "    margin-right: 4px;\n"
-    "    border-top-left-radius: 8px;\n"
-    "    border-top-right-radius: 8px;\n"
+    "QFrame#AlertBoxAmber {\n"
+    "    background-color: #FFF7E4;\n"
+    "    border: 1px solid #EEDCB3;\n"
+    "    border-radius: 8px;\n"
+    "}\n"
+    "QFrame#AlertBoxGreen {\n"
+    "    background-color: #EAF3EC;\n"
+    "    border: 1px solid #CBE0D0;\n"
+    "    border-radius: 8px;\n"
+    "}\n"
+    "QFrame#AlertBoxRed {\n"
+    "    background-color: #FBECE9;\n"
+    "    border: 1px solid #F1C9C2;\n"
+    "    border-radius: 8px;\n"
+    "}\n"
+    "QFrame#LineSeparator, QFrame[cssClass='LineSeparator'] {\n"
+    "    background-color: #DFE7E3;\n"
+    "    max-height: 1px;\n"
+    "    min-height: 1px;\n"
+    "    border: none;\n"
+    "}\n"
+    "QLabel#KpiLabel, QLabel[cssClass='KpiLabel'], QLabel#lblKpi1Tit, QLabel#lblKpi2Tit, QLabel#lblKpi3Tit, QLabel#lblKpi4Tit {\n"
+    "    color: #62756F;\n"
+    "    font-size: 11px;\n"
     "    font-weight: 600;\n"
     "}\n"
-    "QTabBar::tab:selected {\n"
-    "    background-color: #2563EB;\n"
-    "    color: #FFFFFF;\n"
+    "QLabel#KpiValue, QLabel[cssClass='KpiValue'], QLabel#lblKpiClientiVal, QLabel#lblKpiAttiviVal, QLabel#lblKpiScadenzaVal, QLabel#lblKpiCertVal {\n"
+    "    color: #182F2A;\n"
+    "    font-size: 26px;\n"
+    "    font-weight: 700;\n"
     "}\n"
-    "QTabBar::tab:hover:!selected {\n"
-    "    background-color: #CBD5E1;\n"
+    "QLabel#KpiSubNeutral, QLabel[cssClass='KpiSubNeutral'], QLabel#lblKpiClientiSub {\n"
+    "    color: #62756F;\n"
+    "    font-size: 10px;\n"
+    "}\n"
+    "QLabel#KpiSubGreen, QLabel[cssClass='KpiSubGreen'], QLabel#lblKpiAttiviSub {\n"
+    "    color: #176956;\n"
+    "    font-size: 10px;\n"
+    "}\n"
+    "QLabel#KpiSubAmber, QLabel[cssClass='KpiSubAmber'], QLabel#lblKpiScadenzaSub {\n"
+    "    color: #91620B;\n"
+    "    font-size: 10px;\n"
+    "}\n"
+    "QLabel#KpiSubRed, QLabel[cssClass='KpiSubRed'], QLabel#lblKpiCertSub {\n"
+    "    color: #AD413A;\n"
+    "    font-size: 10px;\n"
+    "}\n"
+    "/* --- Badge di stato --- */\n"
+    "QLabel[badge='green'] {\n"
+    "    background-color: #EAF3EC;\n"
+    "    color: #176956;\n"
+    "    border-radius: 4px;\n"
+    "    padding: 3px 8px;\n"
+    "    font-size: 10px;\n"
+    "    font-weight: 600;\n"
+    "}\n"
+    "QLabel[badge='amber'] {\n"
+    "    background-color: #FFF5DC;\n"
+    "    color: #91620B;\n"
+    "    border-radius: 4px;\n"
+    "    padding: 3px 8px;\n"
+    "    font-size: 10px;\n"
+    "    font-weight: 600;\n"
+    "}\n"
+    "QLabel[badge='red'] {\n"
+    "    background-color: #FBECE9;\n"
+    "    color: #AD413A;\n"
+    "    border-radius: 4px;\n"
+    "    padding: 3px 8px;\n"
+    "    font-size: 10px;\n"
+    "    font-weight: 600;\n"
+    "}\n"
+    "QLabel[badge='neutral'] {\n"
+    "    background-color: #EEF1EF;\n"
+    "    color: #62756F;\n"
+    "    border-radius: 4px;\n"
+    "    padding: 3px 8px;\n"
+    "    font-size: 10px;\n"
+    "    font-weight: 600;\n"
+    "}\n"
+    "/* --- Pulsanti --- */\n"
+    "QPushButton {\n"
+    "    background-color: #FFFFFF;\n"
+    "    color: #182F2A;\n"
+    "    border: 1px solid #DFE7E3;\n"
+    "    border-radius: 6px;\n"
+    "    padding: 8px 14px;\n"
+    "    font-size: 12px;\n"
+    "    font-weight: 600;\n"
+    "}\n"
+    "QPushButton:hover {\n"
+    "    background-color: #EFF6F0;\n"
+    "    border-color: #B7CABE;\n"
+    "}\n"
+    "QPushButton:disabled {\n"
+    "    background-color: #EEF1EF;\n"
+    "    color: #62756F;\n"
+    "    border-color: #DFE7E3;\n"
+    "}\n"
+    "QPushButton[variant='primary'] {\n"
+    "    background-color: #176956;\n"
+    "    color: #FFFFFF;\n"
+    "    border: 1px solid #176956;\n"
+    "}\n"
+    "QPushButton[variant='primary']:hover {\n"
+    "    background-color: #125444;\n"
+    "    border-color: #125444;\n"
+    "}\n"
+    "QPushButton[variant='danger'] {\n"
+    "    background-color: #FBECE9;\n"
+    "    color: #AD413A;\n"
+    "    border: 1px solid #F1C9C2;\n"
+    "}\n"
+    "QPushButton[variant='danger']:hover {\n"
+    "    background-color: #AD413A;\n"
+    "    color: #FFFFFF;\n"
+    "    border-color: #AD413A;\n"
+    "}\n"
+    "QPushButton[variant='ghost'] {\n"
+    "    background-color: transparent;\n"
+    "    color: #62756F;\n"
+    "    border: none;\n"
+    "    padding: 6px 10px;\n"
+    "}\n"
+    "QPushButton[variant='ghost']:hover {\n"
+    "    color: #182F2A;\n"
+    "    background-color: #EFF6F0;\n"
+    "}\n"
+    "QPushButton[variant='linkGreen'] {\n"
+    "    background-color: transparent;\n"
+    "    color: #176956;\n"
+    "    border: none;\n"
+    "    padding: 4px 2px;\n"
+    "    font-weight: 600;\n"
+    "}\n"
+    "QPushButton[variant='linkGreen']:hover {\n"
+    "    color: #114D3F;\n"
+    "}\n"
+    "QPushButton[variant='linkRed'] {\n"
+    "    background-color: transparent;\n"
+    "    color: #AD413A;\n"
+    "    border: none;\n"
+    "    padding: 4px 2px;\n"
+    "}\n"
+    "QPushButton[variant='dayPill'] {\n"
+    "    background-color: #F5F7F6;\n"
+    "    color: #182F2A;\n"
+    "    border: 1px solid #DFE7E3;\n"
+    "    border-radius: 6px;\n"
+    "    padding: 8px 6px;\n"
+    "    font-weight: 600;\n"
+    "}\n"
+    "QPushButton[variant='dayPill']:checked {\n"
+    "    background-color: #176956;\n"
+    "    color: #FFFFFF;\n"
+    "    border-color: #176956;\n"
+    "}\n"
+    "/* --- Campi di input, Menu a tendina, SpinBox, Date/Time e Tabelle --- */\n"
+    "QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox, QDateEdit, QTimeEdit, QDateTimeEdit, QPlainTextEdit, QTextEdit, QTextBrowser {\n"
+    "    background-color: #FFFFFF;\n"
+    "    color: #182F2A;\n"
+    "    border: 1px solid #DFE7E3;\n"
+    "    border-radius: 6px;\n"
+    "    padding: 8px 10px;\n"
+    "}\n"
+    "QTextBrowser {\n"
+    "    border-radius: 8px;\n"
+    "    padding: 12px;\n"
+    "}\n"
+    "/* --- Popup calendario QCalendarWidget sempre chiaro e leggibile anche in Dark Mode Windows --- */\n"
+    "QCalendarWidget QWidget {\n"
+    "    background-color: #FFFFFF;\n"
+    "    color: #182F2A;\n"
+    "}\n"
+    "QCalendarWidget QWidget#qt_calendar_navigationbar {\n"
+    "    background-color: #112F2B;\n"
+    "    padding: 4px;\n"
+    "}\n"
+    "QCalendarWidget QToolButton {\n"
+    "    color: #FFFFFF;\n"
+    "    background-color: transparent;\n"
+    "    border: none;\n"
+    "    border-radius: 4px;\n"
+    "    padding: 4px 8px;\n"
+    "    font-weight: 600;\n"
+    "}\n"
+    "QCalendarWidget QToolButton:hover {\n"
+    "    background-color: #254B40;\n"
+    "}\n"
+    "QCalendarWidget QToolButton::menu-indicator {\n"
+    "    image: none;\n"
+    "}\n"
+    "QCalendarWidget QMenu {\n"
+    "    background-color: #FFFFFF;\n"
+    "    color: #182F2A;\n"
+    "    border: 1px solid #DFE7E3;\n"
+    "}\n"
+    "QCalendarWidget QMenu::item:selected {\n"
+    "    background-color: #EFF6F0;\n"
+    "    color: #176956;\n"
+    "}\n"
+    "QCalendarWidget QSpinBox {\n"
+    "    background-color: #FFFFFF;\n"
+    "    color: #182F2A;\n"
+    "    min-width: 68px;\n"
+    "    padding: 2px 22px 2px 6px;\n"
+    "}\n"
+    "QCalendarWidget QAbstractItemView:enabled {\n"
+    "    background-color: #FFFFFF;\n"
+    "    alternate-background-color: #F5F7F6;\n"
+    "    color: #182F2A;\n"
+    "    selection-background-color: #176956;\n"
+    "    selection-color: #FFFFFF;\n"
+    "    outline: none;\n"
+    "}\n"
+    "QCalendarWidget QAbstractItemView:disabled {\n"
+    "    color: #A6B4AE;\n"
+    "}\n"
+    "QComboBox, QDateEdit, QDateTimeEdit {\n"
+    "    padding-right: 34px;\n"
+    "}\n"
+    "QDateEdit {\n"
+    "    min-width: 132px;\n"
+    "}\n"
+    "QDateTimeEdit {\n"
+    "    min-width: 170px;\n"
+    "}\n"
+    "QSpinBox, QDoubleSpinBox, QTimeEdit {\n"
+    "    padding-right: 30px;\n"
+    "    min-width: 96px;\n"
+    "}\n"
+    "QComboBox::drop-down, QDateEdit::drop-down, QDateTimeEdit::drop-down {\n"
+    "    subcontrol-origin: border;\n"
+    "    subcontrol-position: top right;\n"
+    "    width: 28px;\n"
+    "    background-color: #F5F7F6;\n"
+    "    border-left: 1px solid #DFE7E3;\n"
+    "    border-top-right-radius: 5px;\n"
+    "    border-bottom-right-radius: 5px;\n"
+    "    margin: 1px 1px 1px 0px;\n"
+    "}\n"
+    "QComboBox::drop-down:hover, QDateEdit::drop-down:hover, QDateTimeEdit::drop-down:hover {\n"
+    "    background-color: #EAF3EC;\n"
+    "}\n"
+    "QComboBox::down-arrow, QDateEdit::down-arrow, QDateTimeEdit::down-arrow {\n"
+    f"    image: url(\"{_URL_CHEVRON_DOWN}\");\n"
+    "    width: 12px;\n"
+    "    height: 12px;\n"
+    "}\n"
+    "QComboBox QAbstractItemView {\n"
+    "    background-color: #FFFFFF;\n"
+    "    color: #182F2A;\n"
+    "    border: 1px solid #DFE7E3;\n"
+    "    border-radius: 6px;\n"
+    "    padding: 4px;\n"
+    "    selection-background-color: #EFF6F0;\n"
+    "    selection-color: #176956;\n"
+    "    outline: none;\n"
+    "}\n"
+    "QSpinBox::up-button, QDoubleSpinBox::up-button, QTimeEdit::up-button {\n"
+    "    subcontrol-origin: border;\n"
+    "    subcontrol-position: top right;\n"
+    "    width: 24px;\n"
+    "    background-color: #F5F7F6;\n"
+    "    border-left: 1px solid #DFE7E3;\n"
+    "    border-bottom: 1px solid #DFE7E3;\n"
+    "    border-top-right-radius: 5px;\n"
+    "    margin: 1px 1px 0px 0px;\n"
+    "}\n"
+    "QSpinBox::down-button, QDoubleSpinBox::down-button, QTimeEdit::down-button {\n"
+    "    subcontrol-origin: border;\n"
+    "    subcontrol-position: bottom right;\n"
+    "    width: 24px;\n"
+    "    background-color: #F5F7F6;\n"
+    "    border-left: 1px solid #DFE7E3;\n"
+    "    border-bottom-right-radius: 5px;\n"
+    "    margin: 0px 1px 1px 0px;\n"
+    "}\n"
+    "QSpinBox::up-button:hover, QDoubleSpinBox::up-button:hover, QTimeEdit::up-button:hover,\n"
+    "QSpinBox::down-button:hover, QDoubleSpinBox::down-button:hover, QTimeEdit::down-button:hover {\n"
+    "    background-color: #EAF3EC;\n"
+    "}\n"
+    "QSpinBox::up-button:pressed, QDoubleSpinBox::up-button:pressed, QTimeEdit::up-button:pressed,\n"
+    "QSpinBox::down-button:pressed, QDoubleSpinBox::down-button:pressed, QTimeEdit::down-button:pressed {\n"
+    "    background-color: #D6EAE0;\n"
+    "}\n"
+    "QSpinBox::up-arrow, QDoubleSpinBox::up-arrow, QTimeEdit::up-arrow {\n"
+    f"    image: url(\"{_URL_CHEVRON_UP}\");\n"
+    "    width: 10px;\n"
+    "    height: 10px;\n"
+    "}\n"
+    "QSpinBox::down-arrow, QDoubleSpinBox::down-arrow, QTimeEdit::down-arrow {\n"
+    f"    image: url(\"{_URL_CHEVRON_DOWN}\");\n"
+    "    width: 10px;\n"
+    "    height: 10px;\n"
+    "}\n"
+    "QLineEdit[search='true'] {\n"
+    "    background-color: #F7F9F7;\n"
+    "}\n"
+    "QLineEdit:focus, QComboBox:focus, QSpinBox:focus, QDoubleSpinBox:focus,\n"
+    "QDateEdit:focus, QTimeEdit:focus, QDateTimeEdit:focus, QPlainTextEdit:focus {\n"
+    "    border: 1.5px solid #176956;\n"
     "}\n"
     "QGroupBox {\n"
     "    background-color: #FFFFFF;\n"
-    "    border: 1px solid #E2E8F0;\n"
-    "    border-radius: 8px;\n"
-    "    margin-top: 14px;\n"
-    "    padding: 12px 10px 10px 10px;\n"
-    "    font-weight: 600;\n"
-    "    color: #1E293B;\n"
+    "    border: 1px solid #DFE7E3;\n"
+    "    border-radius: 10px;\n"
+    "    margin-top: 12px;\n"
+    "    padding: 14px 12px 12px 12px;\n"
+    "    font-weight: 700;\n"
+    "    color: #182F2A;\n"
     "}\n"
     "QGroupBox::title {\n"
     "    subcontrol-origin: margin;\n"
     "    left: 12px;\n"
     "    padding: 0 6px;\n"
     "    background-color: #FFFFFF;\n"
-    "    color: #1E293B;\n"
-    "}\n"
-    "QPushButton {\n"
-    "    background-color: #FFFFFF;\n"
-    "    color: #1E293B;\n"
-    "    border: 1px solid #CBD5E1;\n"
-    "    border-radius: 6px;\n"
-    "    padding: 6px 14px;\n"
-    "    font-weight: 600;\n"
-    "}\n"
-    "QPushButton:hover {\n"
-    "    background-color: #F1F5F9;\n"
-    "    border-color: #94A3B8;\n"
-    "}\n"
-    "QPushButton:pressed {\n"
-    "    background-color: #E2E8F0;\n"
-    "}\n"
-    "QPushButton[variant='primary'] {\n"
-    "    background-color: #2563EB;\n"
-    "    color: #FFFFFF;\n"
-    "    border: 1px solid #2563EB;\n"
-    "}\n"
-    "QPushButton[variant='primary']:hover {\n"
-    "    background-color: #1D4ED8;\n"
-    "    border-color: #1D4ED8;\n"
-    "}\n"
-    "QPushButton[variant='danger'] {\n"
-    "    background-color: #FEE2E2;\n"
-    "    color: #B91C1C;\n"
-    "    border: 1px solid #FECACA;\n"
-    "}\n"
-    "QPushButton[variant='danger']:hover {\n"
-    "    background-color: #DC2626;\n"
-    "    color: #FFFFFF;\n"
-    "    border-color: #DC2626;\n"
-    "}\n"
-    "QPushButton[variant='header'] {\n"
-    "    background-color: #334155;\n"
-    "    color: #F8FAFC;\n"
-    "    border: 1px solid #475569;\n"
-    "}\n"
-    "QPushButton[variant='header']:hover {\n"
-    "    background-color: #475569;\n"
-    "}\n"
-    "QPushButton[variant='headerDanger'] {\n"
-    "    background-color: #DC2626;\n"
-    "    color: #FFFFFF;\n"
-    "    border: 1px solid #B91C1C;\n"
-    "}\n"
-    "QPushButton[variant='headerDanger']:hover {\n"
-    "    background-color: #B91C1C;\n"
-    "}\n"
-    "QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox, QDateEdit, QTimeEdit, QDateTimeEdit, QPlainTextEdit {\n"
-    "    background-color: #FFFFFF;\n"
-    "    color: #0F172A;\n"
-    "    border: 1px solid #CBD5E1;\n"
-    "    border-radius: 6px;\n"
-    "    padding: 5px 8px;\n"
-    "}\n"
-    "QLineEdit:focus, QComboBox:focus, QSpinBox:focus, QDoubleSpinBox:focus,\n"
-    "QDateEdit:focus, QTimeEdit:focus, QDateTimeEdit:focus, QPlainTextEdit:focus {\n"
-    "    border: 1.5px solid #2563EB;\n"
+    "    color: #182F2A;\n"
     "}\n"
     "QTableWidget {\n"
     "    background-color: #FFFFFF;\n"
-    "    alternate-background-color: #F8FAFC;\n"
-    "    gridline-color: #E2E8F0;\n"
-    "    border: 1px solid #E2E8F0;\n"
-    "    border-radius: 6px;\n"
-    "    selection-background-color: #DBEAFE;\n"
-    "    selection-color: #1E3A8A;\n"
+    "    alternate-background-color: #FAFBF9;\n"
+    "    gridline-color: #DFE7E3;\n"
+    "    border: 1px solid #DFE7E3;\n"
+    "    border-radius: 8px;\n"
+    "    selection-background-color: #EFF6F0;\n"
+    "    selection-color: #182F2A;\n"
     "}\n"
     "QHeaderView::section {\n"
-    "    background-color: #F1F5F9;\n"
-    "    color: #334155;\n"
+    "    background-color: #F5F7F6;\n"
+    "    color: #62756F;\n"
+    "    font-size: 10px;\n"
     "    font-weight: 700;\n"
-    "    padding: 7px 8px;\n"
+    "    padding: 9px 10px;\n"
     "    border: none;\n"
-    "    border-bottom: 1px solid #CBD5E1;\n"
-    "    border-right: 1px solid #E2E8F0;\n"
+    "    border-bottom: 1px solid #DFE7E3;\n"
+    "}\n"
+    "QListWidget {\n"
+    "    background-color: #FFFFFF;\n"
+    "    border: none;\n"
+    "    outline: none;\n"
+    "}\n"
+    "QListWidget::item {\n"
+    "    padding: 12px 14px;\n"
+    "    border-bottom: 1px solid #DFE7E3;\n"
+    "    color: #182F2A;\n"
+    "}\n"
+    "QListWidget::item:selected {\n"
+    "    background-color: #EFF6F0;\n"
+    "    color: #182F2A;\n"
+    "    font-weight: 600;\n"
+    "}\n"
+    "QScrollArea {\n"
+    "    border: none;\n"
+    "    background: transparent;\n"
     "}\n"
 )
 
 
-# Imposta una variante grafica su un QPushButton (primary, danger, header, headerDanger).
+# Imposta una variante grafica QSS su un QPushButton e rinfresca lo stile.
 def imposta_variante_pulsante(btn: QPushButton, variante: str) -> None:
     btn.setProperty("variant", variante)
     btn.setCursor(Qt.CursorShape.PointingHandCursor)
+    style = btn.style()
+    if style is not None:
+        style.unpolish(btn)
+        style.polish(btn)
 
 
-# Applica stile uniforme a una QTableWidget (righe alternate, niente intestazione verticale, altezza comoda).
-def configura_tabella_moderna(tabella: QTableWidget) -> None:
-    tabella.setAlternatingRowColors(True)
+# Associa un'icona SVG a un pulsante di navigazione o azione se disponibile localmente.
+def imposta_icona_pulsante(btn: QPushButton, nome_svg: str, dimensione: int = 16) -> None:
+    icona = carica_icona(nome_svg)
+    if not icona.isNull():
+        btn.setIcon(icona)
+        btn.setIconSize(QSize(dimensione, dimensione))
+
+
+# Aggiorna il colore semantico di un QLabel badge ('green', 'amber', 'red', 'neutral').
+def aggiorna_badge(lbl: QLabel, testo: str, variante: str) -> None:
+    lbl.setText(f" {testo} ")
+    lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
+    lbl.setProperty("badge", variante)
+    style = lbl.style()
+    if style is not None:
+        style.unpolish(lbl)
+        style.polish(lbl)
+
+
+# Costruisce un widget cella con pill badge centrato verticalmente per QTableWidget.
+def crea_cella_badge(testo: str, variante: str, parent: Optional[QWidget] = None) -> QWidget:
+    contenitore = QWidget(parent)
+    contenitore.setStyleSheet("background: transparent;")
+    lay = QHBoxLayout(contenitore)
+    lay.setContentsMargins(8, 4, 8, 4)
+    lay.setAlignment(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft)
+    pill = QLabel(testo, contenitore)
+    aggiorna_badge(pill, testo, variante)
+    lay.addWidget(pill)
+    return contenitore
+
+
+# Costruisce una cella a due righe (titolo + sottotitolo secondario) per la colonna Cliente.
+def crea_cella_doppia_riga(primario: str, secondario: str, parent: Optional[QWidget] = None) -> QWidget:
+    contenitore = QWidget(parent)
+    contenitore.setStyleSheet("background: transparent;")
+    lay = QVBoxLayout(contenitore)
+    lay.setContentsMargins(8, 5, 8, 5)
+    lay.setSpacing(1)
+    l1 = QLabel(primario, contenitore)
+    l1.setStyleSheet("color: #182F2A; font-size: 12px; font-weight: 600; background: transparent;")
+    l2 = QLabel(secondario, contenitore)
+    l2.setStyleSheet("color: #62756F; font-size: 10px; background: transparent;")
+    lay.addWidget(l1)
+    lay.addWidget(l2)
+    return contenitore
+
+
+# Applica lo stile moderno uniforme alle tabelle dati.
+def configura_tabella_moderna(tabella: QTableWidget, altezza_riga: int = 44) -> None:
+    tabella.setAlternatingRowColors(False)
     tabella.setShowGrid(False)
     tabella.verticalHeader().setVisible(False)
-    tabella.verticalHeader().setDefaultSectionSize(32)
+    tabella.verticalHeader().setDefaultSectionSize(altezza_riga)
 
 
-# Costruisce la barra superiore unificata delle dashboard con titolo, badge ruolo e pulsanti azione.
-def crea_header_dashboard(
-    nome_utente: str,
-    ruolo: str,
-    on_aggiorna: Callable[[], None],
-    on_logout: Callable[[], None],
-    parent: Optional[QWidget] = None,
-) -> QFrame:
-    header = QFrame(parent)
-    header.setObjectName("HeaderBar")
-    layout = QHBoxLayout(header)
-    layout.setContentsMargins(16, 12, 16, 12)
-    layout.setSpacing(12)
-
-    col_titolo = QVBoxLayout()
-    col_titolo.setSpacing(2)
-    lbl_brand = QLabel("Gestionale Palestra", header)
-    lbl_brand.setObjectName("HeaderTitle")
-    lbl_sub = QLabel(f"Sessione attiva: {nome_utente}", header)
-    lbl_sub.setObjectName("HeaderSubtitle")
-    col_titolo.addWidget(lbl_brand)
-    col_titolo.addWidget(lbl_sub)
-    layout.addLayout(col_titolo)
-
-    badge = QLabel(ruolo, header)
-    badge.setObjectName("RoleBadge")
-    badge.setProperty("role", ruolo)
-    layout.addWidget(badge)
-
-    layout.addStretch()
-
-    btn_aggiorna = QPushButton("Aggiorna Dati", header)
-    imposta_variante_pulsante(btn_aggiorna, "header")
-    btn_aggiorna.clicked.connect(on_aggiorna)
-
-    btn_logout = QPushButton("Esci", header)
-    imposta_variante_pulsante(btn_logout, "headerDanger")
-    btn_logout.clicked.connect(on_logout)
-
-    layout.addWidget(btn_aggiorna)
-    layout.addWidget(btn_logout)
-    return header
-
-
-# Crea una scheda KPI compatta per la striscia riepilogativa della dashboard amministratore.
-def crea_card_kpi(etichetta: str, valore_iniziale: str = "0", parent: Optional[QWidget] = None) -> tuple[QFrame, QLabel]:
-    card = QFrame(parent)
-    card.setObjectName("KpiCard")
-    box = QVBoxLayout(card)
-    box.setContentsMargins(14, 10, 14, 10)
-    box.setSpacing(2)
-    lbl_tit = QLabel(etichetta, card)
-    lbl_tit.setObjectName("KpiLabel")
-    lbl_val = QLabel(valore_iniziale, card)
-    lbl_val.setObjectName("KpiValue")
-    box.addWidget(lbl_tit)
-    box.addWidget(lbl_val)
-    return card, lbl_val
+# Crea una riga separatrice orizzontale sottile (#DFE7E3).
+def crea_separatore(parent: Optional[QWidget] = None) -> QFrame:
+    sep = QFrame(parent)
+    sep.setObjectName("LineSeparator")
+    sep.setFrameShape(QFrame.Shape.HLine)
+    return sep
