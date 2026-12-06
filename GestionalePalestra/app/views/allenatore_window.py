@@ -27,6 +27,7 @@ from PyQt6.QtWidgets import (
 from app.attivita.models import Lezione, Turno
 from app.utente.models import Allenatore, Cliente
 from app.views.profilo_widget import ProfiloWidget
+from app.views.styles import configura_tabella_moderna, crea_header_dashboard
 from main import ContenitoreServizi
 
 
@@ -56,19 +57,18 @@ class AllenatoreWindow(QMainWindow):
         central = QWidget(self)
         self.setCentralWidget(central)
         root = QVBoxLayout(central)
+        root.setContentsMargins(16, 16, 16, 16)
+        root.setSpacing(12)
 
-        top_bar = QHBoxLayout()
-        lbl_user = QLabel(f"Allenatore autenticato: {nome_completo}", self)
-        lbl_user.setStyleSheet("font-weight: bold;")
-        btn_aggiorna = QPushButton("Aggiorna Dati", self)
-        btn_aggiorna.clicked.connect(self.aggiorna_tutto)
-        btn_logout = QPushButton("Logout", self)
-        btn_logout.clicked.connect(self._esegui_logout)
-        top_bar.addWidget(lbl_user)
-        top_bar.addStretch()
-        top_bar.addWidget(btn_aggiorna)
-        top_bar.addWidget(btn_logout)
-        root.addLayout(top_bar)
+        root.addWidget(
+            crea_header_dashboard(
+                nome_utente=nome_completo,
+                ruolo="ALLENATORE",
+                on_aggiorna=self.aggiorna_tutto,
+                on_logout=self._esegui_logout,
+                parent=self,
+            )
+        )
 
         tabs = QTabWidget(self)
         root.addWidget(tabs)
@@ -96,6 +96,7 @@ class AllenatoreWindow(QMainWindow):
         self._tab_turni.setHorizontalHeaderLabels(["Giorno", "Ora Inizio", "Ora Fine", "Mansione"])
         self._tab_turni.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self._tab_turni.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        configura_tabella_moderna(self._tab_turni)
         layout.addWidget(self._tab_turni)
         return w
 

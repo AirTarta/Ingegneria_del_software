@@ -38,6 +38,12 @@ from app.sistema.models import CopiaBackup
 from app.utente.models import Allenatore, Amministratore, Cliente, DocumentoCliente
 from app.views.profilo_widget import ProfiloWidget
 from app.views.ricevuta_dialog import RicevutaDialog
+from app.views.styles import (
+    configura_tabella_moderna,
+    crea_card_kpi,
+    crea_header_dashboard,
+    imposta_variante_pulsante,
+)
 from main import ContenitoreServizi
 
 
@@ -76,22 +82,30 @@ class AdminWindow(QMainWindow):
         central = QWidget(self)
         self.setCentralWidget(central)
         root = QVBoxLayout(central)
+        root.setContentsMargins(16, 16, 16, 16)
+        root.setSpacing(12)
 
-        top_bar = QHBoxLayout()
-        lbl_user = QLabel(
-            f"Amministratore autenticato: {self._admin.getNome()} {self._admin.getCognome()}",
-            self,
+        nome_completo = f"{self._admin.getNome()} {self._admin.getCognome()}"
+        root.addWidget(
+            crea_header_dashboard(
+                nome_utente=nome_completo,
+                ruolo="AMMINISTRATORE",
+                on_aggiorna=self.aggiorna_tutto,
+                on_logout=self._esegui_logout,
+                parent=self,
+            )
         )
-        lbl_user.setStyleSheet("font-weight: bold;")
-        btn_aggiorna = QPushButton("Aggiorna Dati", self)
-        btn_aggiorna.clicked.connect(self.aggiorna_tutto)
-        btn_logout = QPushButton("Logout", self)
-        btn_logout.clicked.connect(self._esegui_logout)
-        top_bar.addWidget(lbl_user)
-        top_bar.addStretch()
-        top_bar.addWidget(btn_aggiorna)
-        top_bar.addWidget(btn_logout)
-        root.addLayout(top_bar)
+
+        # Striscia KPI riepilogativa aggiornata automaticamente in aggiorna_tutto().
+        kpi_row = QHBoxLayout()
+        kpi_row.setSpacing(12)
+        card_cli, self._kpi_clienti = crea_card_kpi("Clienti Registrati", "0", self)
+        card_all, self._kpi_allenatori = crea_card_kpi("Allenatori", "0", self)
+        card_cor, self._kpi_corsi = crea_card_kpi("Corsi Attivi", "0", self)
+        card_pag, self._kpi_pagamenti = crea_card_kpi("Pagamenti Registrati", "0", self)
+        for card in (card_cli, card_all, card_cor, card_pag):
+            kpi_row.addWidget(card)
+        root.addLayout(kpi_row)
 
         tabs = QTabWidget(self)
         root.addWidget(tabs)
@@ -134,14 +148,17 @@ class AdminWindow(QMainWindow):
         self._tab_clienti.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         self._tab_clienti.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self._tab_clienti.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        configura_tabella_moderna(self._tab_clienti)
         layout.addWidget(self._tab_clienti)
 
         azioni = QHBoxLayout()
         btn_nuovo = QPushButton("Nuovo Cliente", w)
+        imposta_variante_pulsante(btn_nuovo, "primary")
         btn_nuovo.clicked.connect(self._nuovo_cliente)
         btn_mod = QPushButton("Modifica", w)
         btn_mod.clicked.connect(self._modifica_cliente)
         btn_elim = QPushButton("Elimina", w)
+        imposta_variante_pulsante(btn_elim, "danger")
         btn_elim.clicked.connect(self._elimina_cliente)
         btn_acc = QPushButton("Crea/Aggiorna Account", w)
         btn_acc.clicked.connect(self._account_cliente)
@@ -1418,3 +1435,18 @@ class AdminWindow(QMainWindow):
         self._aggiorna_pagamenti_filtro()
         self._aggiorna_backup()
         self._profilo_widget.aggiorna()
+        self._kpi_clienti.setText(str(len(self._clienti)))
+        self._kpi_allenatori.setText(str(len(self._allenatori)))
+        self._kpi_corsi.setText(str(len(self._corsi)))
+        self._kpi_pagamenti.setText(str(len(self._pagamenti)))
+        for tab in (
+            self._tab_allenatori,
+            self._tab_tipologie,
+            self._tab_abbonamenti,
+            self._tab_corsi,
+            self._tab_lezioni,
+            self._tab_turni,
+            self._tab_pagamenti,
+            self._tab_backup,
+        ):
+            configura_tabella_moderna(tab)

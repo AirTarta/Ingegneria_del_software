@@ -453,6 +453,21 @@ class TestIntegrazioneSQLite(unittest.TestCase):
         assert abb_finale is not None
         self.assertEqual(abb_finale.getStato(), StatoAbbonamento.ATTIVO)
 
+    # Verifica che il backup automatico (RF23) venga eseguito a prescindere dal ruolo loggato e senza duplicati giornalieri.
+    def test_backup_automatico_indipendente_dal_ruolo_rf23(self) -> None:
+        self._setup_admin_e_utenti()
+        self.servizi.backup.configuraOrario(time(22, 0))
+
+        # Accesso come Cliente: prima dell'orario non parte, all'orario configurato esegue il backup senza errori di permesso.
+        self.servizi.autenticazione.chiudiSessione()
+        self.servizi.autenticazione.autentica("mario", "MarioPass1!")
+        self.assertIsNone(self.servizi.backup.eseguiBackupSeDovuto(datetime(2026, 7, 1, 21, 59)))
+        copia = self.servizi.backup.eseguiBackupSeDovuto(datetime(2026, 7, 1, 22, 5))
+        self.assertIsNotNone(copia)
+        # Seconda chiamata nella stessa giornata (anche senza utente loggato): nessun duplicato.
+        self.servizi.autenticazione.chiudiSessione()
+        self.assertIsNone(self.servizi.backup.eseguiBackupSeDovuto(datetime(2026, 7, 1, 23, 0)))
+
 
 if __name__ == "__main__":
     unittest.main()
