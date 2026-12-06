@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime
 from typing import TYPE_CHECKING, Any, Mapping, Optional
 
 from app.attivita.models import (
@@ -236,6 +236,8 @@ class GestorePrenotazioni(IPrenotazioni, IConsultazioneOccupazione):
             lezione = self._archivio.trovaLezione(idLezione)
             if lezione is None:
                 raise LookupError(f"Lezione con id {idLezione} non trovata.")
+            if lezione.getDataOra() <= datetime.now():
+                raise ValueError("Impossibile prenotare una lezione gia' iniziata o conclusa.")
             if self._archivio.esistePrenotazioneConfermata(idCliente, idLezione):
                 raise ValueError("Esiste gia' una prenotazione confermata per questa lezione.")
             lezione.incrementaPostiPrenotati()
@@ -256,8 +258,10 @@ class GestorePrenotazioni(IPrenotazioni, IConsultazioneOccupazione):
                 u = self._autenticazione.verificaRuolo(RuoloUtente.CLIENTE, RuoloUtente.AMMINISTRATORE)
                 if u.getRuolo() == RuoloUtente.CLIENTE and pren.getCliente().getId() != u.getId():
                     raise PermissionError("Non puoi disdire la prenotazione di un altro cliente.")
-            pren.annulla()
             lezione = pren.getLezione()
+            if lezione.getDataOra() <= datetime.now():
+                raise ValueError("Impossibile disdire la prenotazione di una lezione gia' iniziata o conclusa.")
+            pren.annulla()
             lezione.decrementaPostiPrenotati()
             self._archivio.salvaLezione(lezione)
             self._archivio.salvaPrenotazione(pren)

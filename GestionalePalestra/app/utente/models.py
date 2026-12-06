@@ -339,7 +339,11 @@ class DocumentoCliente:
     def setTipo(self, tipo: str) -> None:
         if not isinstance(tipo, str) or not tipo.strip():
             raise ValueError("Il tipo di documento e' obbligatorio.")
-        self._tipo = tipo.strip()
+        pulito = tipo.strip()
+        if pulito.upper().replace(" ", "_") == self.TIPO_CERTIFICATO_MEDICO:
+            self._tipo = self.TIPO_CERTIFICATO_MEDICO
+        else:
+            self._tipo = pulito
 
     # Converte bytearray in bytes e rifiuta contenuti binari vuoti
     def setContenuto(self, contenuto: bytes) -> None:
@@ -352,9 +356,9 @@ class DocumentoCliente:
             raise ValueError("La data di caricamento deve essere un oggetto date valido.")
         self._dataCaricamento = dataCaricamento
 
-    # Impone la data di scadenza obbligatoria se il tipo indica un certificato medico
+    # Impone la data di scadenza obbligatoria se il tipo e' CERTIFICATO_MEDICO
     def setDataScadenza(self, dataScadenza: Optional[date]) -> None:
-        if "certificato" in self._tipo.lower() and dataScadenza is None:
+        if self._tipo == self.TIPO_CERTIFICATO_MEDICO and dataScadenza is None:
             raise ValueError("Per un certificato medico la data di scadenza e' obbligatoria.")
         if dataScadenza is not None and not isinstance(dataScadenza, date):
             raise ValueError("La data di scadenza deve essere un oggetto date valido oppure None.")

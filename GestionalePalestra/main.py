@@ -91,6 +91,7 @@ def costruisciServizi(
         archivio=archivio,
         certificati=anagrafica,
         scadenzeAbbonamenti=abbonamenti,
+        autenticazione=autenticazione,
     )
     statistiche = GestoreStatistiche(
         archivio=archivio,

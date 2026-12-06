@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any, Callable, Optional
 
 from PyQt6 import uic
@@ -309,11 +309,17 @@ class ClienteWindow(QMainWindow):
             liberi = lez.postiDisponibili()
             cap = corso.getCapienzaMassima()
             gia_pren = lez.getId() in ids_prenotate
+            iniziata = lez.getDataOra() <= datetime.now()
 
             if gia_pren:
                 lbl_disp = QLabel(f"{liberi} posti liberi su {cap}", card)
                 lbl_disp.setStyleSheet("color: #176956; font-size: 10px; font-weight: 600;")
                 btn_az = QPushButton("Già prenotata", card)
+                btn_az.setEnabled(False)
+            elif iniziata:
+                lbl_disp = QLabel("Lezione già iniziata", card)
+                lbl_disp.setObjectName("MutedLabel")
+                btn_az = QPushButton("Non prenotabile", card)
                 btn_az.setEnabled(False)
             elif liberi <= 0:
                 lbl_disp = QLabel("Nessun posto disponibile", card)
@@ -386,7 +392,11 @@ class ClienteWindow(QMainWindow):
             aggiorna_badge(pill, "Confermata", "green")
             btn_dis = QPushButton("Disdici", blocco)
             imposta_variante_pulsante(btn_dis, "linkRed")
-            btn_dis.clicked.connect(lambda _=False, id_p=pren.getId(): self._disdici_da_id(id_p))
+            if dt <= datetime.now():
+                btn_dis.setEnabled(False)
+                btn_dis.setToolTip("Impossibile disdire una lezione gia' iniziata.")
+            else:
+                btn_dis.clicked.connect(lambda _=False, id_p=pren.getId(): self._disdici_da_id(id_p))
             r_az.addWidget(pill)
             r_az.addStretch()
             r_az.addWidget(btn_dis)
@@ -405,8 +415,17 @@ class ClienteWindow(QMainWindow):
         except Exception as exc:
             QMessageBox.warning(self, "Prenotazione non riuscita", str(exc))
 
-    # Esegue la disdetta di una prenotazione confermata tramite id (UC15).
+    # Chiede conferma al cliente ed esegue la disdetta di una prenotazione confermata tramite id (UC15).
     def _disdici_da_id(self, id_prenotazione: int) -> None:
+        risp = QMessageBox.question(
+            self,
+            "Conferma disdetta",
+            "Confermi di voler annullare la prenotazione selezionata?",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if risp != QMessageBox.StandardButton.Yes:
+            return
         try:
             self._servizi.prenotazioni.disdiciPrenotazione(id_prenotazione)
             QMessageBox.information(self, "Disdetta effettuata", "Prenotazione annullata e posto liberato.")
@@ -446,13 +465,28 @@ class ClienteWindow(QMainWindow):
         c_lay.addWidget(self._tab_prenotazioni)
 
         row_btn = QHBoxLayout()
-        btn_disdici = QPushButton("Disdici prenotazione selezionata", card)
-        imposta_variante_pulsante(btn_disdici, "danger")
-        btn_disdici.clicked.connect(self._disdici_prenotazione_tabella)
+        self._btn_disdici_tabella = QPushButton("Disdici prenotazione selezionata", card)
+        imposta_variante_pulsante(self._btn_disdici_tabella, "danger")
+        self._btn_disdici_tabella.setEnabled(False)
+        self._btn_disdici_tabella.clicked.connect(self._disdici_prenotazione_tabella)
+        self._tab_prenotazioni.currentCellChanged.connect(
+            lambda row, _c, _pr, _pc: self._aggiorna_stato_btn_disdici_tabella(row)
+        )
         row_btn.addStretch()
-        row_btn.addWidget(btn_disdici)
+        row_btn.addWidget(self._btn_disdici_tabella)
         c_lay.addLayout(row_btn)
         lay.addWidget(card, 1)
+
+    # Abilita il pulsante di disdetta in tabella solo per prenotazioni confermate di lezioni non ancora iniziate.
+    def _aggiorna_stato_btn_disdici_tabella(self, row: int) -> None:
+        abilitato = False
+        if 0 <= row < len(self._prenotazioni):
+            pren = self._prenotazioni[row]
+            abilitato = (
+                pren.getStato() == StatoPrenotazione.CONFERMATA
+                and pren.getLezione().getDataOra() > datetime.now()
+            )
+        self._btn_disdici_tabella.setEnabled(abilitato)
 
     # Aggiorna le righe della tabella storico prenotazioni.
     def _popola_tabella_prenotazioni(self) -> None:
@@ -466,6 +500,7 @@ class ClienteWindow(QMainWindow):
             self._tab_prenotazioni.setItem(idx, 2, QTableWidgetItem(lez.getDataOra().strftime("%d/%m/%Y %H:%M")))
             self._tab_prenotazioni.setItem(idx, 3, QTableWidgetItem(pren.getDataPrenotazione().strftime("%d/%m/%Y")))
             self._tab_prenotazioni.setCellWidget(idx, 4, crea_cella_badge(st.value.capitalize(), var))
+        self._aggiorna_stato_btn_disdici_tabella(self._tab_prenotazioni.currentRow())
 
     # Annulla la prenotazione selezionata dalla tabella storico (UC15).
     def _disdici_prenotazione_tabella(self) -> None:
