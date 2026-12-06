@@ -88,7 +88,11 @@ class GestoreBackup(IBackup):
         nome_file = f"palestra_backup_{adesso.strftime('%Y%m%d_%H%M%S')}.sqlite"
         dest_path = os.path.join(self._percorsoDestinazione, nome_file)
         try:
-            return self._archivio.eseguiBackupDatabase(dest_path)
+            copia = self._archivio.eseguiBackupDatabase(dest_path)
+            if copia.getDataOraEsecuzione() != adesso:
+                copia.setDataOraEsecuzione(adesso)
+                self._archivio.salvaCopiaBackup(copia)
+            return copia
         except Exception:
             copia_fallita = CopiaBackup(
                 nomeFile=nome_file,
@@ -98,6 +102,22 @@ class GestoreBackup(IBackup):
             )
             self._archivio.salvaCopiaBackup(copia_fallita)
             raise
+
+    # RF23: esegue il backup automatico giornaliero una sola volta al giorno, indipendentemente dal ruolo autenticato.
+    def eseguiBackupSeDovuto(self, adesso: datetime) -> Optional[CopiaBackup]:
+        if not isinstance(adesso, datetime):
+            raise ValueError("Il timestamp corrente deve essere un oggetto datetime valido.")
+        if not self._automatico or self._archivio is None:
+            return None
+        if adesso.time() < self._orarioPianificato:
+            return None
+        gia_eseguito = any(
+            c.getEsito() == Esito.COMPLETATO and c.getDataOraEsecuzione().date() == adesso.date()
+            for c in self._archivio.elencaCopieBackup()
+        )
+        if gia_eseguito:
+            return None
+        return self.eseguiBackupPianificato(adesso)
 
     # RF23: verifica la copia selezionata, esegue il ripristino e riallinea la configurazione in memoria.
     def ripristinaCopia(self, copia: CopiaBackup) -> None:

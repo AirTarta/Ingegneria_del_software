@@ -34,6 +34,11 @@ from app.sistema.models import Avviso
 from app.utente.models import Cliente
 from app.views.profilo_widget import ProfiloWidget
 from app.views.ricevuta_dialog import RicevutaDialog
+from app.views.styles import (
+    configura_tabella_moderna,
+    crea_header_dashboard,
+    imposta_variante_pulsante,
+)
 from main import ContenitoreServizi
 
 
@@ -65,19 +70,18 @@ class ClienteWindow(QMainWindow):
         central = QWidget(self)
         self.setCentralWidget(central)
         root = QVBoxLayout(central)
+        root.setContentsMargins(16, 16, 16, 16)
+        root.setSpacing(12)
 
-        top_bar = QHBoxLayout()
-        lbl_user = QLabel(f"Cliente autenticato: {nome_completo}", self)
-        lbl_user.setStyleSheet("font-weight: bold;")
-        btn_aggiorna = QPushButton("Aggiorna Dati", self)
-        btn_aggiorna.clicked.connect(self.aggiorna_tutto)
-        btn_logout = QPushButton("Logout", self)
-        btn_logout.clicked.connect(self._esegui_logout)
-        top_bar.addWidget(lbl_user)
-        top_bar.addStretch()
-        top_bar.addWidget(btn_aggiorna)
-        top_bar.addWidget(btn_logout)
-        root.addLayout(top_bar)
+        root.addWidget(
+            crea_header_dashboard(
+                nome_utente=nome_completo,
+                ruolo="CLIENTE",
+                on_aggiorna=self.aggiorna_tutto,
+                on_logout=self._esegui_logout,
+                parent=self,
+            )
+        )
 
         self._tabs = QTabWidget(self)
         root.addWidget(self._tabs)
@@ -112,6 +116,7 @@ class ClienteWindow(QMainWindow):
         btn_cerca = QPushButton("Mostra Calendario", w)
         btn_cerca.clicked.connect(self._aggiorna_calendario)
         btn_prenota = QPushButton("Prenota Lezione Selezionata", w)
+        imposta_variante_pulsante(btn_prenota, "primary")
         btn_prenota.clicked.connect(self._prenota_lezione)
         filtro.addWidget(QLabel("Dal:", w))
         filtro.addWidget(self._cal_inizio)

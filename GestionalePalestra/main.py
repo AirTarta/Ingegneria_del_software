@@ -122,7 +122,13 @@ def main() -> int:
 
     from app.persistence import ArchivioSQLite
     from app.utente.models import RuoloUtente
-    from app.views import AdminWindow, AllenatoreWindow, ClienteWindow, LoginDialog
+    from app.views import (
+        TEMA_GLOBALE_QSS,
+        AdminWindow,
+        AllenatoreWindow,
+        ClienteWindow,
+        LoginDialog,
+    )
 
     base_dir = os.path.dirname(os.path.abspath(__file__))
     data_dir = os.path.join(base_dir, "data")
@@ -134,32 +140,31 @@ def main() -> int:
     archivio = ArchivioSQLite(db_path)
     servizi = costruisciServizi(archivio=archivio, cartellaBackup=backup_dir)
 
-    # Verifica giornaliera delle scadenze all'avvio (RF21, RF22)
-    ultima_verifica = date.today()
+    # Verifica giornaliera delle scadenze e del backup automatico all'avvio (RF21, RF22, RF23)
+    adesso_avvio = datetime.now()
+    ultima_verifica = adesso_avvio.date()
     servizi.scadenze.verificaScadenze(ultima_verifica)
-    ultimo_backup_auto: Optional[date] = None
+    try:
+        servizi.backup.eseguiBackupSeDovuto(adesso_avvio)
+    except Exception:
+        pass
 
     app = QApplication(sys.argv)
     app.setApplicationName("Gestionale Palestra")
+    app.setStyleSheet(TEMA_GLOBALE_QSS)
 
     # Controlla periodicamente il cambio giorno per la verifica scadenze (RF21/RF22) e il backup pianificato (RF23).
     def tick_manutenzione() -> None:
-        nonlocal ultima_verifica, ultimo_backup_auto
+        nonlocal ultima_verifica
         adesso = datetime.now()
         oggi = adesso.date()
         if oggi != ultima_verifica:
             ultima_verifica = oggi
             servizi.scadenze.verificaScadenze(oggi)
-        if (
-            servizi.backup.getAutomatico()
-            and ultimo_backup_auto != oggi
-            and adesso.time() >= servizi.backup.getOrarioPianificato()
-        ):
-            try:
-                servizi.backup.eseguiBackupPianificato(adesso)
-                ultimo_backup_auto = oggi
-            except Exception:
-                pass
+        try:
+            servizi.backup.eseguiBackupSeDovuto(adesso)
+        except Exception:
+            pass
 
     timer = QTimer()
     timer.timeout.connect(tick_manutenzione)

@@ -8,6 +8,7 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
     QDialog,
     QFormLayout,
+    QFrame,
     QLabel,
     QLineEdit,
     QMessageBox,
@@ -17,6 +18,7 @@ from PyQt6.QtWidgets import (
 )
 
 from app.utente.models import Amministratore
+from app.views.styles import imposta_variante_pulsante
 from main import ContenitoreServizi
 
 
@@ -27,13 +29,27 @@ class LoginDialog(QDialog):
         super().__init__(parent)
         self._servizi = servizi
         self.setWindowTitle("Gestionale Palestra - Accesso")
-        self.setMinimumWidth(380)
+        self.setMinimumWidth(420)
 
         self._layout = QVBoxLayout(self)
-        self._titolo = QLabel(self)
+        self._layout.setContentsMargins(18, 18, 18, 18)
+        self._layout.setSpacing(14)
+
+        banner = QFrame(self)
+        banner.setObjectName("LoginBanner")
+        banner_layout = QVBoxLayout(banner)
+        banner_layout.setContentsMargins(18, 16, 18, 16)
+        banner_layout.setSpacing(4)
+
+        self._titolo = QLabel(banner)
+        self._titolo.setObjectName("LoginTitle")
         self._titolo.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self._titolo.setStyleSheet("font-size: 16px; font-weight: bold; margin-bottom: 8px;")
-        self._layout.addWidget(self._titolo)
+        self._sottotitolo = QLabel("Sistema gestionale desktop per palestre", banner)
+        self._sottotitolo.setObjectName("LoginSubtitle")
+        self._sottotitolo.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        banner_layout.addWidget(self._titolo)
+        banner_layout.addWidget(self._sottotitolo)
+        self._layout.addWidget(banner)
 
         # Contenitore dinamico per passare dalla configurazione iniziale alla schermata di login (UC1 punto 3.4).
         self._contenitore: Optional[QWidget] = None
@@ -54,18 +70,28 @@ class LoginDialog(QDialog):
 
     # Costruisce il modulo di primo avvio per registrare il primo Amministratore (UC1 punti 3.1-3.3).
     def _costruisci_primo_avvio(self) -> None:
-        self._titolo.setText("Primo Avvio - Configura Amministratore")
-        contenitore = QWidget(self)
+        self._titolo.setText("Configurazione Primo Avvio")
+        self._sottotitolo.setText("Crea l'account Amministratore principale del sistema")
+        contenitore = QFrame(self)
+        contenitore.setObjectName("LoginCard")
         box = QVBoxLayout(contenitore)
-        box.setContentsMargins(0, 0, 0, 0)
+        box.setContentsMargins(18, 18, 18, 18)
+        box.setSpacing(12)
         form = QFormLayout()
+        form.setSpacing(10)
 
         self._nome = QLineEdit(contenitore)
+        self._nome.setPlaceholderText("Es. Mario")
         self._cognome = QLineEdit(contenitore)
+        self._cognome.setPlaceholderText("Es. Rossi")
         self._email = QLineEdit(contenitore)
+        self._email.setPlaceholderText("admin@palestra.it")
         self._telefono = QLineEdit(contenitore)
+        self._telefono.setPlaceholderText("3331234567")
         self._username = QLineEdit(contenitore)
+        self._username.setPlaceholderText("admin")
         self._password = QLineEdit(contenitore)
+        self._password.setPlaceholderText("Minimo 8 caratteri")
         self._password.setEchoMode(QLineEdit.EchoMode.Password)
 
         form.addRow("Nome:", self._nome)
@@ -77,6 +103,8 @@ class LoginDialog(QDialog):
         box.addLayout(form)
 
         btn = QPushButton("Crea Amministratore", contenitore)
+        imposta_variante_pulsante(btn, "primary")
+        btn.setMinimumHeight(36)
         btn.setDefault(True)
         btn.clicked.connect(self._esegui_primo_avvio)
         box.addWidget(btn)
@@ -84,14 +112,20 @@ class LoginDialog(QDialog):
 
     # Costruisce la schermata standard di autenticazione tramite username e password (UC1 punto 1).
     def _costruisci_login(self) -> None:
-        self._titolo.setText("Accesso al Gestionale Palestra")
-        contenitore = QWidget(self)
+        self._titolo.setText("Gestionale Palestra")
+        self._sottotitolo.setText("Accedi con le tue credenziali personali")
+        contenitore = QFrame(self)
+        contenitore.setObjectName("LoginCard")
         box = QVBoxLayout(contenitore)
-        box.setContentsMargins(0, 0, 0, 0)
+        box.setContentsMargins(18, 18, 18, 18)
+        box.setSpacing(12)
         form = QFormLayout()
+        form.setSpacing(10)
 
         self._username = QLineEdit(contenitore)
+        self._username.setPlaceholderText("Inserisci username")
         self._password = QLineEdit(contenitore)
+        self._password.setPlaceholderText("Inserisci password")
         self._password.setEchoMode(QLineEdit.EchoMode.Password)
 
         form.addRow("Username:", self._username)
@@ -99,6 +133,8 @@ class LoginDialog(QDialog):
         box.addLayout(form)
 
         btn = QPushButton("Accedi", contenitore)
+        imposta_variante_pulsante(btn, "primary")
+        btn.setMinimumHeight(36)
         btn.setDefault(True)
         btn.clicked.connect(self._esegui_login)
         box.addWidget(btn)

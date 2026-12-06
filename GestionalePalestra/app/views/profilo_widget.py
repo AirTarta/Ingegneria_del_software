@@ -22,6 +22,7 @@ from PyQt6.QtWidgets import (
 )
 
 from app.utente.models import Allenatore, Cliente, DocumentoCliente
+from app.views.styles import configura_tabella_moderna
 from main import ContenitoreServizi
 
 
@@ -79,6 +80,7 @@ class ProfiloWidget(QWidget):
         self._tab_docs.setHorizontalHeaderLabels(["ID", "Tipo", "Data Caricamento", "Data Scadenza"])
         self._tab_docs.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         self._tab_docs.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        configura_tabella_moderna(self._tab_docs)
         docs_layout.addWidget(self._tab_docs)
 
         btn_row = QHBoxLayout()
