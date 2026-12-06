@@ -1,176 +1,93 @@
-# Finestra di dialogo per Login e configurazione iniziale al primo avvio (RF1, UC1, Figura 31).
+# Finestra di dialogo di accesso e configurazione primo avvio caricata da login_dialog.ui (RF1, UC1).
 
 from __future__ import annotations
 
 from typing import Optional
 
-from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import (
-    QDialog,
-    QFormLayout,
-    QFrame,
-    QLabel,
-    QLineEdit,
-    QMessageBox,
-    QPushButton,
-    QVBoxLayout,
-    QWidget,
-)
+from PyQt6 import uic
+from PyQt6.QtWidgets import QDialog, QLineEdit, QMessageBox, QWidget
 
 from app.utente.models import Amministratore
-from app.views.styles import imposta_variante_pulsante
+from app.views.styles import imposta_icona_pulsante, imposta_variante_pulsante, percorso_ui
 from main import ContenitoreServizi
 
 
-# Dialog modale che gestisce sia il primo avvio (creazione admin) sia il login ordinario (UC1).
+# Dialogo modale split-screen fedele al mockup Figma (caricato da app/views/ui/login_dialog.ui).
 class LoginDialog(QDialog):
-    # Inizializza il dialogo di accesso adattandolo al primo avvio (setup admin) o al login standard.
+    # Carica il file .ui di Qt Designer e configura il passaggio tra primo avvio e login ordinario.
     def __init__(self, servizi: ContenitoreServizi, parent: Optional[QWidget] = None) -> None:
         super().__init__(parent)
         self._servizi = servizi
-        self.setWindowTitle("Gestionale Palestra - Accesso")
-        self.setMinimumWidth(420)
+        uic.loadUi(percorso_ui("login_dialog.ui"), self)
 
-        self._layout = QVBoxLayout(self)
-        self._layout.setContentsMargins(18, 18, 18, 18)
-        self._layout.setSpacing(14)
+        imposta_variante_pulsante(self.btnAccedi, "primary")
+        imposta_variante_pulsante(self.btnCreaAdmin, "primary")
+        imposta_icona_pulsante(self.btnMostraPassword, "eye.svg", 18)
+        imposta_icona_pulsante(self.btnAccedi, "arrow.svg", 16)
+        imposta_icona_pulsante(self.btnCreaAdmin, "arrow.svg", 16)
 
-        banner = QFrame(self)
-        banner.setObjectName("LoginBanner")
-        banner_layout = QVBoxLayout(banner)
-        banner_layout.setContentsMargins(18, 16, 18, 16)
-        banner_layout.setSpacing(4)
-
-        self._titolo = QLabel(banner)
-        self._titolo.setObjectName("LoginTitle")
-        self._titolo.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self._sottotitolo = QLabel("Sistema gestionale desktop per palestre", banner)
-        self._sottotitolo.setObjectName("LoginSubtitle")
-        self._sottotitolo.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        banner_layout.addWidget(self._titolo)
-        banner_layout.addWidget(self._sottotitolo)
-        self._layout.addWidget(banner)
-
-        # Contenitore dinamico per passare dalla configurazione iniziale alla schermata di login (UC1 punto 3.4).
-        self._contenitore: Optional[QWidget] = None
+        self.btnMostraPassword.toggled.connect(self._toggle_visibilita_password)
+        self.btnAccedi.clicked.connect(self._esegui_login)
+        self.btnCreaAdmin.clicked.connect(self._esegui_primo_avvio)
+        self.txtLoginPassword.returnPressed.connect(self._esegui_login)
+        self.txtSetupPassword.returnPressed.connect(self._esegui_primo_avvio)
 
         if self._servizi.autenticazione.verificaPrimoAvvio():
-            self._costruisci_primo_avvio()
+            self._mostra_primo_avvio()
         else:
-            self._costruisci_login()
+            self._mostra_login()
 
-    # Rimuove l'eventuale form precedente prima di montare la nuova vista.
-    def _imposta_contenitore(self, widget: QWidget) -> None:
-        if self._contenitore is not None:
-            self._layout.removeWidget(self._contenitore)
-            self._contenitore.deleteLater()
-        self._contenitore = widget
-        self._layout.addWidget(widget)
-        self.adjustSize()
+    # Mostra o nasconde in chiaro il campo password del modulo di login.
+    def _toggle_visibilita_password(self, visibile: bool) -> None:
+        modo = QLineEdit.EchoMode.Normal if visibile else QLineEdit.EchoMode.Password
+        self.txtLoginPassword.setEchoMode(modo)
 
-    # Costruisce il modulo di primo avvio per registrare il primo Amministratore (UC1 punti 3.1-3.3).
-    def _costruisci_primo_avvio(self) -> None:
-        self._titolo.setText("Configurazione Primo Avvio")
-        self._sottotitolo.setText("Crea l'account Amministratore principale del sistema")
-        contenitore = QFrame(self)
-        contenitore.setObjectName("LoginCard")
-        box = QVBoxLayout(contenitore)
-        box.setContentsMargins(18, 18, 18, 18)
-        box.setSpacing(12)
-        form = QFormLayout()
-        form.setSpacing(10)
+    # Attiva la pagina di configurazione del primo Amministratore (UC1 punti 3.1-3.3).
+    def _mostra_primo_avvio(self) -> None:
+        self.lblTitolo.setText("Primo avvio")
+        self.lblSottotitolo.setText("Configura l'account Amministratore principale per iniziare.")
+        self.stackedModuli.setCurrentWidget(self.pagePrimoAvvio)
+        self.txtSetupNome.setFocus()
 
-        self._nome = QLineEdit(contenitore)
-        self._nome.setPlaceholderText("Es. Mario")
-        self._cognome = QLineEdit(contenitore)
-        self._cognome.setPlaceholderText("Es. Rossi")
-        self._email = QLineEdit(contenitore)
-        self._email.setPlaceholderText("admin@palestra.it")
-        self._telefono = QLineEdit(contenitore)
-        self._telefono.setPlaceholderText("3331234567")
-        self._username = QLineEdit(contenitore)
-        self._username.setPlaceholderText("admin")
-        self._password = QLineEdit(contenitore)
-        self._password.setPlaceholderText("Minimo 8 caratteri")
-        self._password.setEchoMode(QLineEdit.EchoMode.Password)
+    # Attiva la pagina standard di autenticazione con username e password (UC1 punto 1).
+    def _mostra_login(self) -> None:
+        self.lblTitolo.setText("Bentornato")
+        self.lblSottotitolo.setText("Inserisci le tue credenziali per continuare.")
+        self.stackedModuli.setCurrentWidget(self.pageLogin)
+        self.txtLoginUsername.setFocus()
 
-        form.addRow("Nome:", self._nome)
-        form.addRow("Cognome:", self._cognome)
-        form.addRow("Email:", self._email)
-        form.addRow("Telefono:", self._telefono)
-        form.addRow("Username:", self._username)
-        form.addRow("Password:", self._password)
-        box.addLayout(form)
-
-        btn = QPushButton("Crea Amministratore", contenitore)
-        imposta_variante_pulsante(btn, "primary")
-        btn.setMinimumHeight(36)
-        btn.setDefault(True)
-        btn.clicked.connect(self._esegui_primo_avvio)
-        box.addWidget(btn)
-        self._imposta_contenitore(contenitore)
-
-    # Costruisce la schermata standard di autenticazione tramite username e password (UC1 punto 1).
-    def _costruisci_login(self) -> None:
-        self._titolo.setText("Gestionale Palestra")
-        self._sottotitolo.setText("Accedi con le tue credenziali personali")
-        contenitore = QFrame(self)
-        contenitore.setObjectName("LoginCard")
-        box = QVBoxLayout(contenitore)
-        box.setContentsMargins(18, 18, 18, 18)
-        box.setSpacing(12)
-        form = QFormLayout()
-        form.setSpacing(10)
-
-        self._username = QLineEdit(contenitore)
-        self._username.setPlaceholderText("Inserisci username")
-        self._password = QLineEdit(contenitore)
-        self._password.setPlaceholderText("Inserisci password")
-        self._password.setEchoMode(QLineEdit.EchoMode.Password)
-
-        form.addRow("Username:", self._username)
-        form.addRow("Password:", self._password)
-        box.addLayout(form)
-
-        btn = QPushButton("Accedi", contenitore)
-        imposta_variante_pulsante(btn, "primary")
-        btn.setMinimumHeight(36)
-        btn.setDefault(True)
-        btn.clicked.connect(self._esegui_login)
-        box.addWidget(btn)
-        self._imposta_contenitore(contenitore)
-        self._username.setFocus()
-
-    # Salva l'account Amministratore principale e rimanda alla schermata di login come da UC1 punto 3.4.
+    # Registra il primo Amministratore e rimanda alla schermata di login come da UC1 punto 3.4.
     def _esegui_primo_avvio(self) -> None:
         try:
             admin = Amministratore(
-                nome=self._nome.text(),
-                cognome=self._cognome.text(),
-                email=self._email.text(),
-                telefono=self._telefono.text(),
+                nome=self.txtSetupNome.text(),
+                cognome=self.txtSetupCognome.text(),
+                email=self.txtSetupEmail.text(),
+                telefono=self.txtSetupTelefono.text(),
             )
-            username = self._username.text()
-            password = self._password.text()
+            username = self.txtSetupUsername.text()
+            password = self.txtSetupPassword.text()
             self._servizi.autenticazione.configuraAmministratoreIniziale(admin, username, password)
             QMessageBox.information(
                 self,
                 "Configurazione completata",
                 "Account Amministratore registrato con successo. Inserisci ora le credenziali per accedere.",
             )
-            self._costruisci_login()
+            self.txtLoginUsername.setText(username.strip())
+            self.txtLoginPassword.clear()
+            self._mostra_login()
         except Exception as exc:
             QMessageBox.warning(self, "Dati non validi", str(exc))
 
-    # Verifica le credenziali tramite GestoreAutenticazione e avvia la sessione in caso di successo.
+    # Verifica le credenziali inserite e apre la sessione autenticata in caso di esito positivo.
     def _esegui_login(self) -> None:
         try:
             self._servizi.autenticazione.autentica(
-                self._username.text(),
-                self._password.text(),
+                self.txtLoginUsername.text(),
+                self.txtLoginPassword.text(),
             )
             self.accept()
         except Exception as exc:
             QMessageBox.warning(self, "Accesso negato", str(exc))
-            self._password.clear()
-            self._password.setFocus()
+            self.txtLoginPassword.clear()
+            self.txtLoginPassword.setFocus()

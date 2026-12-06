@@ -468,6 +468,42 @@ class TestIntegrazioneSQLite(unittest.TestCase):
         self.servizi.autenticazione.chiudiSessione()
         self.assertIsNone(self.servizi.backup.eseguiBackupSeDovuto(datetime(2026, 7, 1, 23, 0)))
 
+    # Verifica che un abbonamento non possa essere saldato due volte, mentre tentativi falliti e altri servizi restano consentiti.
+    def test_blocco_pagamento_duplicato_abbonamento(self) -> None:
+        cliente, _ = self._setup_admin_e_utenti()
+        annuale = self.servizi.abbonamenti.creaTipologiaAbbonamento("Annuale", 365, 450.0)
+        abb = self.servizi.abbonamenti.attivaAbbonamento(cliente.getId(), annuale.getId(), date.today())
+
+        def dati(esito: StatoPagamento, con_abb: bool = True) -> dict:
+            d = {
+                "idCliente": cliente.getId(),
+                "importo": 450.0,
+                "metodoPagamento": "Carta",
+                "causale": "Quota annuale",
+                "dataPagamento": date.today(),
+                "esito": esito,
+            }
+            if con_abb:
+                d["idAbbonamento"] = abb.getId()
+            return d
+
+        self.servizi.pagamenti.registraPagamento(dati(StatoPagamento.FALLITO))
+        self.assertFalse(self.servizi.pagamenti.abbonamentoGiaSaldato(cliente.getId(), abb.getId()))
+
+        # Il cliente salda l'abbonamento.
+        self.servizi.autenticazione.chiudiSessione()
+        self.servizi.autenticazione.autentica("mario", "MarioPass1!")
+        self.servizi.pagamenti.registraPagamento(dati(StatoPagamento.COMPLETATO))
+        self.assertTrue(self.servizi.pagamenti.abbonamentoGiaSaldato(cliente.getId(), abb.getId()))
+
+        # Un secondo pagamento (anche da parte dell'altro ruolo) viene rifiutato.
+        with self.assertRaises(ValueError) as ctx:
+            self.servizi.pagamenti.registraPagamento(dati(StatoPagamento.COMPLETATO))
+        self.assertIn("saldato", str(ctx.exception))
+
+        # Un pagamento non collegato ad alcun abbonamento resta consentito.
+        self.servizi.pagamenti.registraPagamento(dati(StatoPagamento.COMPLETATO, con_abb=False))
+
 
 if __name__ == "__main__":
     unittest.main()

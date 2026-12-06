@@ -463,6 +463,14 @@ class GestorePagamenti(IPagamenti, IConsultazioneIncassi):
             return False
         return True
 
+    # Indica se per l'abbonamento esiste gia' un pagamento completato del cliente (evita doppi pagamenti).
+    def abbonamentoGiaSaldato(self, idCliente: int, idAbbonamento: int) -> bool:
+        for p in self._archivio.elencaPagamenti(idCliente):
+            abb = p.getAbbonamento()
+            if abb is not None and abb.getId() == idAbbonamento and p.getEsito() == StatoPagamento.COMPLETATO:
+                return True
+        return False
+
     # Valida e registra un pagamento in archivio (accessibile a cliente per se stesso e amministratore, RF12).
     def registraPagamento(self, dati: Mapping[str, Any]) -> Pagamento:
         if not self.validaDatiPagamento(dati):
@@ -484,10 +492,19 @@ class GestorePagamenti(IPagamenti, IConsultazioneIncassi):
             abbonamento = self._archivio.trovaAbbonamento(int(id_abbonamento))
             if abbonamento is None:
                 raise LookupError(f"Abbonamento {id_abbonamento} non trovato.")
+            if abbonamento.getCliente().getId() != id_cliente:
+                raise ValueError("L'abbonamento selezionato non appartiene al cliente indicato.")
 
         esito = dati.get("esito", StatoPagamento.COMPLETATO)
         if not isinstance(esito, StatoPagamento):
             esito = StatoPagamento(str(esito))
+
+        if (
+            abbonamento is not None
+            and esito in (StatoPagamento.COMPLETATO, StatoPagamento.IN_ATTESA)
+            and self.abbonamentoGiaSaldato(id_cliente, abbonamento.getId())
+        ):
+            raise ValueError("Questo abbonamento risulta gia' saldato con un pagamento completato.")
 
         pagamento = Pagamento(
             cliente=cliente,

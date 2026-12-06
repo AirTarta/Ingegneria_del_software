@@ -17,6 +17,7 @@ from PyQt6.QtWidgets import (
 )
 
 from app.amministrazione.models import PDF
+from app.views.styles import imposta_variante_pulsante
 
 
 # Dialog di anteprima della ricevuta generata dinamicamente senza duplicati nel database (RF8, UC8).
@@ -26,17 +27,26 @@ class RicevutaDialog(QDialog):
         super().__init__(parent)
         self._pdf = pdf
         self.setWindowTitle(f"Ricevuta di Pagamento - {pdf.nomeFile}")
-        self.resize(540, 420)
+        self.resize(560, 440)
 
         layout = QVBoxLayout(self)
         self._browser = QTextBrowser(self)
-        self._browser.setHtml(pdf.testoHtml)
+        self._browser.setStyleSheet(
+            "QTextBrowser { background-color: #FFFFFF; color: #182F2A; border: 1px solid #DFE7E3; border-radius: 8px; padding: 14px; }"
+        )
+        html_chiaro = (
+            "<div style='background-color: #FFFFFF; color: #182F2A; font-family: Segoe UI, Arial, sans-serif;'>"
+            f"{pdf.testoHtml}"
+            "</div>"
+        )
+        self._browser.setHtml(html_chiaro)
         layout.addWidget(self._browser)
 
         btn_row = QHBoxLayout()
         btn_stampa = QPushButton("Stampa...", self)
         btn_stampa.clicked.connect(self._stampa_ricevuta)
         btn_esporta = QPushButton("Esporta PDF...", self)
+        imposta_variante_pulsante(btn_esporta, "primary")
         btn_esporta.clicked.connect(self._esporta_pdf)
         btn_chiudi = QPushButton("Chiudi", self)
         btn_chiudi.clicked.connect(self.accept)

@@ -117,7 +117,7 @@ def costruisciServizi(
 
 # Avvia il Gestionale Palestra collegando ArchivioSQLite (palestra.sqlite) e la GUI PyQt6.
 def main() -> int:
-    from PyQt6.QtCore import QTimer
+    from PyQt6.QtCore import QEvent, QObject, QTimer
     from PyQt6.QtWidgets import QApplication, QDialog, QMainWindow
 
     from app.persistence import ArchivioSQLite
@@ -151,6 +151,8 @@ def main() -> int:
 
     app = QApplication(sys.argv)
     app.setApplicationName("Gestionale Palestra")
+    # Evita che la chiusura della finestra di ruolo termini l'app prima di riaprire il login.
+    app.setQuitOnLastWindowClosed(False)
     app.setStyleSheet(TEMA_GLOBALE_QSS)
 
     # Controlla periodicamente il cambio giorno per la verifica scadenze (RF21/RF22) e il backup pianificato (RF23).
@@ -171,10 +173,19 @@ def main() -> int:
     timer.start(60_000)
 
     finestra_attiva: Optional[QMainWindow] = None
+    stato_sessione = {"logout": False}
+
+    # Chiude l'applicazione se la finestra di ruolo viene chiusa senza passare dal pulsante Esci.
+    class _FiltroChiusuraFinestra(QObject):
+        def eventFilter(self, obj: QObject, event: QEvent) -> bool:
+            if event.type() == QEvent.Type.Close and not stato_sessione["logout"]:
+                QTimer.singleShot(0, app.quit)
+            return False
 
     # Mostra la finestra di login (o configurazione primo avvio) e apre la dashboard del ruolo autenticato (RF1).
     def apri_sessione() -> None:
         nonlocal finestra_attiva
+        stato_sessione["logout"] = False
         dlg = LoginDialog(servizi)
         if dlg.exec() != QDialog.DialogCode.Accepted:
             app.quit()
@@ -187,6 +198,7 @@ def main() -> int:
         # Chiude la finestra del ruolo corrente e riapre il dialogo di login.
         def on_logout() -> None:
             nonlocal finestra_attiva
+            stato_sessione["logout"] = True
             if finestra_attiva is not None:
                 finestra_attiva.close()
                 finestra_attiva = None
@@ -201,6 +213,7 @@ def main() -> int:
         else:
             win = ClienteWindow(servizi, on_logout)
         finestra_attiva = win
+        win.installEventFilter(_FiltroChiusuraFinestra(win))
         win.show()
 
     try:

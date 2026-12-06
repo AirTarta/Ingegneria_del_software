@@ -1,0 +1,816 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<ui version="4.0">
+ <class>AllenatoreWindow</class>
+ <widget class="QMainWindow" name="AllenatoreWindow">
+  <property name="geometry">
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>1240</width>
+    <height>800</height>
+   </rect>
+  </property>
+  <property name="windowTitle">
+   <string>Gestionale Palestra - Area Allenatore</string>
+  </property>
+  <widget class="QWidget" name="centralwidget">
+   <layout class="QHBoxLayout" name="rootLayout">
+    <property name="spacing">
+     <number>0</number>
+    </property>
+    <property name="leftMargin">
+     <number>0</number>
+    </property>
+    <property name="topMargin">
+     <number>0</number>
+    </property>
+    <property name="rightMargin">
+     <number>0</number>
+    </property>
+    <property name="bottomMargin">
+     <number>0</number>
+    </property>
+    <item>
+     <widget class="QFrame" name="Sidebar">
+      <property name="minimumSize">
+       <size>
+        <width>228</width>
+        <height>0</height>
+       </size>
+      </property>
+      <property name="maximumSize">
+       <size>
+        <width>228</width>
+        <height>16777215</height>
+       </size>
+      </property>
+      <layout class="QVBoxLayout" name="sidebarLayout">
+       <property name="spacing">
+        <number>6</number>
+       </property>
+       <property name="leftMargin">
+        <number>16</number>
+       </property>
+       <property name="topMargin">
+        <number>26</number>
+       </property>
+       <property name="rightMargin">
+        <number>16</number>
+       </property>
+       <property name="bottomMargin">
+        <number>18</number>
+       </property>
+       <item>
+        <widget class="QLabel" name="BrandTitle">
+         <property name="styleSheet">
+          <string notr="true">color: #FFFFFF; font-size: 26px; font-weight: 700; padding-left: 8px;</string>
+         </property>
+         <property name="text">
+          <string>GymPro</string>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QLabel" name="BrandSubtitle">
+         <property name="styleSheet">
+          <string notr="true">color: #A8C4BA; font-size: 9px; font-weight: 600; padding-left: 8px; margin-bottom: 18px;</string>
+         </property>
+         <property name="text">
+          <string>GESTIONALE DESKTOP</string>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QLabel" name="SidebarSection">
+         <property name="text">
+          <string>AREA ALLENATORE</string>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QPushButton" name="btnNavTurni">
+         <property name="text">
+          <string>I miei turni</string>
+         </property>
+         <property name="checkable">
+          <bool>true</bool>
+         </property>
+         <property name="nav" stdset="0">
+          <bool>true</bool>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QPushButton" name="btnNavCalendario">
+         <property name="text">
+          <string>Calendario corsi</string>
+         </property>
+         <property name="checkable">
+          <bool>true</bool>
+         </property>
+         <property name="nav" stdset="0">
+          <bool>true</bool>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QPushButton" name="btnNavSchede">
+         <property name="text">
+          <string>Schede di allenamento</string>
+         </property>
+         <property name="checkable">
+          <bool>true</bool>
+         </property>
+         <property name="checked">
+          <bool>true</bool>
+         </property>
+         <property name="nav" stdset="0">
+          <bool>true</bool>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <spacer name="sidebarSpacer">
+         <property name="orientation">
+          <enum>Qt::Orientation::Vertical</enum>
+         </property>
+         <property name="sizeHint" stdset="0">
+          <size>
+           <width>20</width>
+           <height>40</height>
+          </size>
+         </property>
+        </spacer>
+       </item>
+       <item>
+        <widget class="QPushButton" name="btnNavProfilo">
+         <property name="text">
+          <string>Il mio profilo</string>
+         </property>
+         <property name="checkable">
+          <bool>true</bool>
+         </property>
+         <property name="nav" stdset="0">
+          <bool>true</bool>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QPushButton" name="btnEsci">
+         <property name="text">
+          <string>Esci</string>
+         </property>
+         <property name="nav" stdset="0">
+          <bool>true</bool>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QFrame" name="SidebarSeparator">
+         <property name="frameShape">
+          <enum>QFrame::Shape::HLine</enum>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QLabel" name="SidebarFooter">
+         <property name="text">
+          <string>Applicazione locale · SQLite</string>
+         </property>
+        </widget>
+       </item>
+      </layout>
+     </widget>
+    </item>
+    <item>
+     <widget class="QFrame" name="Workspace">
+      <layout class="QVBoxLayout" name="workspaceLayout">
+       <property name="spacing">
+        <number>0</number>
+       </property>
+       <property name="leftMargin">
+        <number>0</number>
+       </property>
+       <property name="topMargin">
+        <number>0</number>
+       </property>
+       <property name="rightMargin">
+        <number>0</number>
+       </property>
+       <property name="bottomMargin">
+        <number>0</number>
+       </property>
+       <item>
+        <widget class="QFrame" name="TopBar">
+         <property name="minimumSize">
+          <size>
+           <width>0</width>
+           <height>64</height>
+          </size>
+         </property>
+         <property name="maximumSize">
+          <size>
+           <width>16777215</width>
+           <height>64</height>
+          </size>
+         </property>
+         <layout class="QHBoxLayout" name="topBarLayout">
+          <property name="leftMargin">
+           <number>28</number>
+          </property>
+          <property name="rightMargin">
+           <number>28</number>
+          </property>
+          <item>
+           <widget class="QLabel" name="BreadcrumbRole">
+            <property name="text">
+             <string>Allenatore</string>
+            </property>
+           </widget>
+          </item>
+          <item>
+           <widget class="QLabel" name="BreadcrumbSep">
+            <property name="text">
+             <string>/</string>
+            </property>
+           </widget>
+          </item>
+          <item>
+           <widget class="QLabel" name="lblBreadcrumbSezione">
+            <property name="cssClass" stdset="0">
+             <string>BreadcrumbCurrent</string>
+            </property>
+            <property name="text">
+             <string>Schede di allenamento</string>
+            </property>
+           </widget>
+          </item>
+          <item>
+           <spacer name="topBarSpacer">
+            <property name="orientation">
+             <enum>Qt::Orientation::Horizontal</enum>
+            </property>
+            <property name="sizeHint" stdset="0">
+             <size>
+              <width>40</width>
+              <height>20</height>
+             </size>
+            </property>
+           </spacer>
+          </item>
+          <item>
+           <widget class="QPushButton" name="btnAggiorna">
+            <property name="text">
+             <string>Aggiorna</string>
+            </property>
+           </widget>
+          </item>
+          <item>
+           <layout class="QVBoxLayout" name="userBlockLayout">
+            <property name="spacing">
+             <number>1</number>
+            </property>
+            <item>
+             <widget class="QLabel" name="lblTopUserName">
+              <property name="cssClass" stdset="0">
+               <string>TopUserName</string>
+              </property>
+              <property name="text">
+               <string>Allenatore</string>
+              </property>
+             </widget>
+            </item>
+           </layout>
+          </item>
+         </layout>
+        </widget>
+       </item>
+       <item>
+        <widget class="QStackedWidget" name="stackedPagine">
+         <property name="currentIndex">
+          <number>2</number>
+         </property>
+         <widget class="QWidget" name="pageTurni" />
+         <widget class="QWidget" name="pageCalendario" />
+         <widget class="QWidget" name="pageSchede">
+          <layout class="QVBoxLayout" name="pageSchedeLayout">
+           <property name="spacing">
+            <number>16</number>
+           </property>
+           <property name="leftMargin">
+            <number>28</number>
+           </property>
+           <property name="topMargin">
+            <number>22</number>
+           </property>
+           <property name="rightMargin">
+            <number>28</number>
+           </property>
+           <property name="bottomMargin">
+            <number>20</number>
+           </property>
+           <item>
+            <layout class="QHBoxLayout" name="headerSchedeLayout">
+             <item>
+              <layout class="QVBoxLayout" name="titleSchedeCol">
+               <property name="spacing">
+                <number>2</number>
+               </property>
+               <item>
+                <widget class="QLabel" name="lblTitleSchede">
+                 <property name="cssClass" stdset="0">
+                  <string>PageTitle</string>
+                 </property>
+                 <property name="text">
+                  <string>Schede di allenamento</string>
+                 </property>
+                </widget>
+               </item>
+               <item>
+                <widget class="QLabel" name="lblSubSchede">
+                 <property name="cssClass" stdset="0">
+                  <string>PageSubtitle</string>
+                 </property>
+                 <property name="text">
+                  <string>Un programma personalizzato per ogni cliente.</string>
+                 </property>
+                </widget>
+               </item>
+              </layout>
+             </item>
+             <item>
+              <spacer name="headerSchedeSpacer">
+               <property name="orientation">
+                <enum>Qt::Orientation::Horizontal</enum>
+               </property>
+               <property name="sizeHint" stdset="0">
+                <size>
+                 <width>40</width>
+                 <height>20</height>
+                </size>
+               </property>
+              </spacer>
+             </item>
+             <item>
+              <widget class="QLabel" name="lblDataOggiSchede">
+               <property name="cssClass" stdset="0">
+                <string>MutedLabel</string>
+               </property>
+               <property name="text">
+                <string />
+               </property>
+              </widget>
+             </item>
+            </layout>
+           </item>
+           <item>
+            <widget class="QFrame" name="BannerSoftGreen">
+             <layout class="QHBoxLayout" name="bannerTurnoLay">
+              <property name="leftMargin">
+               <number>18</number>
+              </property>
+              <property name="topMargin">
+               <number>12</number>
+              </property>
+              <property name="rightMargin">
+               <number>18</number>
+              </property>
+              <property name="bottomMargin">
+               <number>12</number>
+              </property>
+              <item>
+               <layout class="QVBoxLayout" name="bannerTurnoCol">
+                <property name="spacing">
+                 <number>2</number>
+                </property>
+                <item>
+                 <widget class="QLabel" name="lblCapTurnoOggi">
+                  <property name="styleSheet">
+                   <string notr="true">color: #176956; font-size: 9px; font-weight: 700; background: transparent;</string>
+                  </property>
+                  <property name="text">
+                   <string>IL TUO TURNO DI OGGI</string>
+                  </property>
+                 </widget>
+                </item>
+                <item>
+                 <widget class="QLabel" name="lblDettaglioTurnoOggi">
+                  <property name="styleSheet">
+                   <string notr="true">color: #182F2A; font-size: 13px; font-weight: 600; background: transparent;</string>
+                  </property>
+                  <property name="text">
+                   <string>Nessun turno pianificato per oggi</string>
+                  </property>
+                 </widget>
+                </item>
+               </layout>
+              </item>
+              <item>
+               <spacer name="bannerTurnoSpacer">
+                <property name="orientation">
+                 <enum>Qt::Orientation::Horizontal</enum>
+                </property>
+                <property name="sizeHint" stdset="0">
+                 <size>
+                  <width>40</width>
+                  <height>20</height>
+                 </size>
+                </property>
+               </spacer>
+              </item>
+              <item>
+               <widget class="QPushButton" name="btnConsultaTuttiTurni">
+                <property name="text">
+                 <string>Consulta tutti i turni →</string>
+                </property>
+               </widget>
+              </item>
+             </layout>
+            </widget>
+           </item>
+           <item>
+            <layout class="QHBoxLayout" name="splitSchedeLayout">
+             <property name="spacing">
+              <number>18</number>
+             </property>
+             <item>
+              <widget class="QFrame" name="cardSelezionaCliente">
+               <property name="cssClass" stdset="0">
+                <string>Card</string>
+               </property>
+               <property name="minimumSize">
+                <size>
+                 <width>275</width>
+                 <height>0</height>
+                </size>
+               </property>
+               <property name="maximumSize">
+                <size>
+                 <width>295</width>
+                 <height>16777215</height>
+                </size>
+               </property>
+               <layout class="QVBoxLayout" name="selClienteLay">
+                <property name="spacing">
+                 <number>8</number>
+                </property>
+                <property name="leftMargin">
+                 <number>0</number>
+                </property>
+                <property name="topMargin">
+                 <number>16</number>
+                </property>
+                <property name="rightMargin">
+                 <number>0</number>
+                </property>
+                <property name="bottomMargin">
+                 <number>8</number>
+                </property>
+                <item>
+                 <layout class="QVBoxLayout" name="selClienteHeader">
+                  <property name="spacing">
+                   <number>8</number>
+                  </property>
+                  <property name="leftMargin">
+                   <number>16</number>
+                  </property>
+                  <property name="rightMargin">
+                   <number>16</number>
+                  </property>
+                  <item>
+                   <widget class="QLabel" name="lblTitListaCli">
+                    <property name="cssClass" stdset="0">
+                     <string>SectionTitle</string>
+                    </property>
+                    <property name="text">
+                     <string>Clienti</string>
+                    </property>
+                   </widget>
+                  </item>
+                  <item>
+                   <widget class="QLineEdit" name="txtCercaClienteScheda">
+                    <property name="placeholderText">
+                     <string>Cerca un cliente…</string>
+                    </property>
+                    <property name="search" stdset="0">
+                     <bool>true</bool>
+                    </property>
+                   </widget>
+                  </item>
+                  <item>
+                   <widget class="QLabel" name="lblSubListaCli">
+                    <property name="cssClass" stdset="0">
+                     <string>MutedLabel</string>
+                    </property>
+                    <property name="text">
+                     <string>Seleziona il cliente da seguire</string>
+                    </property>
+                   </widget>
+                  </item>
+                 </layout>
+                </item>
+                <item>
+                 <widget class="QFrame" name="sepListaCli">
+                  <property name="cssClass" stdset="0">
+                   <string>LineSeparator</string>
+                  </property>
+                  <property name="frameShape">
+                   <enum>QFrame::Shape::HLine</enum>
+                  </property>
+                 </widget>
+                </item>
+                <item>
+                 <widget class="QListWidget" name="listClientiScheda" />
+                </item>
+               </layout>
+              </widget>
+             </item>
+             <item>
+              <widget class="QFrame" name="cardEditorScheda">
+               <property name="cssClass" stdset="0">
+                <string>Card</string>
+               </property>
+               <layout class="QVBoxLayout" name="editorSchedaLay">
+                <property name="spacing">
+                 <number>14</number>
+                </property>
+                <property name="leftMargin">
+                 <number>22</number>
+                </property>
+                <property name="topMargin">
+                 <number>20</number>
+                </property>
+                <property name="rightMargin">
+                 <number>22</number>
+                </property>
+                <property name="bottomMargin">
+                 <number>20</number>
+                </property>
+                <item>
+                 <layout class="QHBoxLayout" name="editorTopRow">
+                  <item>
+                   <layout class="QVBoxLayout" name="editorCliCol">
+                    <property name="spacing">
+                     <number>2</number>
+                    </property>
+                    <item>
+                     <widget class="QLabel" name="lblSchedaClienteNome">
+                      <property name="styleSheet">
+                       <string notr="true">color: #182F2A; font-size: 20px; font-weight: 700;</string>
+                      </property>
+                      <property name="text">
+                       <string>Seleziona un cliente</string>
+                      </property>
+                     </widget>
+                    </item>
+                    <item>
+                     <widget class="QLabel" name="lblSchedaClienteEmail">
+                      <property name="cssClass" stdset="0">
+                       <string>MutedLabel</string>
+                      </property>
+                      <property name="text">
+                       <string>-</string>
+                      </property>
+                     </widget>
+                    </item>
+                   </layout>
+                  </item>
+                  <item>
+                   <spacer name="editorTopSpacer">
+                    <property name="orientation">
+                     <enum>Qt::Orientation::Horizontal</enum>
+                    </property>
+                    <property name="sizeHint" stdset="0">
+                     <size>
+                      <width>40</width>
+                      <height>20</height>
+                     </size>
+                    </property>
+                   </spacer>
+                  </item>
+                  <item>
+                   <widget class="QLabel" name="lblBadgeScheda">
+                    <property name="text">
+                     <string>Nuova scheda</string>
+                    </property>
+                   </widget>
+                  </item>
+                 </layout>
+                </item>
+                <item>
+                 <widget class="QFrame" name="sepEditorScheda">
+                  <property name="cssClass" stdset="0">
+                   <string>LineSeparator</string>
+                  </property>
+                  <property name="frameShape">
+                   <enum>QFrame::Shape::HLine</enum>
+                  </property>
+                 </widget>
+                </item>
+                <item>
+                 <layout class="QHBoxLayout" name="parametriSchedaRow">
+                  <property name="spacing">
+                   <number>28</number>
+                  </property>
+                  <item>
+                   <layout class="QVBoxLayout" name="colDurata">
+                    <property name="spacing">
+                     <number>4</number>
+                    </property>
+                    <item>
+                     <widget class="QLabel" name="lblCapDurata">
+                      <property name="cssClass" stdset="0">
+                       <string>FieldLabel</string>
+                      </property>
+                      <property name="text">
+                       <string>Durata (settimane)</string>
+                      </property>
+                     </widget>
+                    </item>
+                    <item>
+                     <widget class="QSpinBox" name="spinDurataSettimane">
+                      <property name="minimumSize">
+                       <size>
+                        <width>160</width>
+                        <height>0</height>
+                       </size>
+                      </property>
+                      <property name="minimum">
+                       <number>1</number>
+                      </property>
+                      <property name="maximum">
+                       <number>52</number>
+                      </property>
+                      <property name="value">
+                       <number>4</number>
+                      </property>
+                     </widget>
+                    </item>
+                   </layout>
+                  </item>
+                  <item>
+                   <layout class="QVBoxLayout" name="colAutore">
+                    <property name="spacing">
+                     <number>4</number>
+                    </property>
+                    <item>
+                     <widget class="QLabel" name="lblCapAutore">
+                      <property name="cssClass" stdset="0">
+                       <string>MicroLabel</string>
+                      </property>
+                      <property name="text">
+                       <string>ALLENATORE</string>
+                      </property>
+                     </widget>
+                    </item>
+                    <item>
+                     <widget class="QLabel" name="lblSchedaAutore">
+                      <property name="styleSheet">
+                       <string notr="true">color: #182F2A; font-size: 12px; font-weight: 600;</string>
+                      </property>
+                      <property name="text">
+                       <string>-</string>
+                      </property>
+                     </widget>
+                    </item>
+                   </layout>
+                  </item>
+                  <item>
+                   <layout class="QVBoxLayout" name="colCreata">
+                    <property name="spacing">
+                     <number>4</number>
+                    </property>
+                    <item>
+                     <widget class="QLabel" name="lblCapCreata">
+                      <property name="cssClass" stdset="0">
+                       <string>MicroLabel</string>
+                      </property>
+                      <property name="text">
+                       <string>CREATA IL</string>
+                      </property>
+                     </widget>
+                    </item>
+                    <item>
+                     <widget class="QLabel" name="lblSchedaDataCreazione">
+                      <property name="styleSheet">
+                       <string notr="true">color: #182F2A; font-size: 12px; font-weight: 600;</string>
+                      </property>
+                      <property name="text">
+                       <string>-</string>
+                      </property>
+                     </widget>
+                    </item>
+                   </layout>
+                  </item>
+                  <item>
+                   <spacer name="parametriSpacer">
+                    <property name="orientation">
+                     <enum>Qt::Orientation::Horizontal</enum>
+                    </property>
+                    <property name="sizeHint" stdset="0">
+                     <size>
+                      <width>40</width>
+                      <height>20</height>
+                     </size>
+                    </property>
+                   </spacer>
+                  </item>
+                 </layout>
+                </item>
+                <item>
+                 <layout class="QHBoxLayout" name="progLabelRow">
+                  <item>
+                   <widget class="QLabel" name="lblCapProgramma">
+                    <property name="cssClass" stdset="0">
+                     <string>FieldLabel</string>
+                    </property>
+                    <property name="text">
+                     <string>Programma / Esercizi</string>
+                    </property>
+                   </widget>
+                  </item>
+                  <item>
+                   <spacer name="progSpacer">
+                    <property name="orientation">
+                     <enum>Qt::Orientation::Horizontal</enum>
+                    </property>
+                    <property name="sizeHint" stdset="0">
+                     <size>
+                      <width>40</width>
+                      <height>10</height>
+                     </size>
+                    </property>
+                   </spacer>
+                  </item>
+                  <item>
+                   <widget class="QLabel" name="lblTestoLibero">
+                    <property name="cssClass" stdset="0">
+                     <string>MutedLabel</string>
+                    </property>
+                    <property name="text">
+                     <string>Testo libero</string>
+                    </property>
+                   </widget>
+                  </item>
+                 </layout>
+                </item>
+                <item>
+                 <widget class="QPlainTextEdit" name="txtProgrammaEsercizi">
+                  <property name="placeholderText">
+                   <string>Descrivi esercizi, serie, ripetizioni e indicazioni esecutive...</string>
+                  </property>
+                 </widget>
+                </item>
+                <item>
+                 <layout class="QHBoxLayout" name="saveRow">
+                  <item>
+                   <widget class="QLabel" name="lblStatoModifiche">
+                    <property name="cssClass" stdset="0">
+                     <string>MutedLabel</string>
+                    </property>
+                    <property name="text">
+                     <string>La scheda viene associata al cliente selezionato.</string>
+                    </property>
+                   </widget>
+                  </item>
+                  <item>
+                   <spacer name="saveRowSpacer">
+                    <property name="orientation">
+                     <enum>Qt::Orientation::Horizontal</enum>
+                    </property>
+                    <property name="sizeHint" stdset="0">
+                     <size>
+                      <width>40</width>
+                      <height>20</height>
+                     </size>
+                    </property>
+                   </spacer>
+                  </item>
+                  <item>
+                   <widget class="QPushButton" name="btnSalvaScheda">
+                    <property name="text">
+                     <string>Salva scheda di allenamento</string>
+                    </property>
+                   </widget>
+                  </item>
+                 </layout>
+                </item>
+               </layout>
+              </widget>
+             </item>
+            </layout>
+           </item>
+          </layout>
+         </widget>
+         <widget class="QWidget" name="pageProfilo" />
+        </widget>
+       </item>
+      </layout>
+     </widget>
+    </item>
+   </layout>
+  </widget>
+ </widget>
+ <resources />
+ <connections />
+</ui>
