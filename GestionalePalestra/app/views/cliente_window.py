@@ -796,11 +796,11 @@ class ClienteWindow(QMainWindow):
 
     # --- Pagina 6: Avvisi (RF22) ---
 
-    # Costruisce la pagina degli avvisi ricevuti dal cliente.
+    # Costruisce la pagina degli avvisi ricevuti dal cliente con riquadro di lettura integrato.
     def _popola_pagina_avvisi(self) -> None:
         lay = QVBoxLayout(self.pageAvvisi)
         lay.setContentsMargins(28, 22, 28, 20)
-        lay.setSpacing(16)
+        lay.setSpacing(14)
 
         hdr = QHBoxLayout()
         col_t = QVBoxLayout()
@@ -813,10 +813,11 @@ class ClienteWindow(QMainWindow):
         hdr.addLayout(col_t)
         hdr.addStretch()
 
-        btn_letto = QPushButton("Segna come letto", self.pageAvvisi)
-        imposta_variante_pulsante(btn_letto, "primary")
-        btn_letto.clicked.connect(self._segna_avviso_letto)
-        hdr.addWidget(btn_letto)
+        self._btn_avviso_letto = QPushButton("Segna come letto", self.pageAvvisi)
+        imposta_variante_pulsante(self._btn_avviso_letto, "primary")
+        self._btn_avviso_letto.setEnabled(False)
+        self._btn_avviso_letto.clicked.connect(self._segna_avviso_letto)
+        hdr.addWidget(self._btn_avviso_letto)
         lay.addLayout(hdr)
 
         card = QFrame(self.pageAvvisi)
@@ -826,30 +827,111 @@ class ClienteWindow(QMainWindow):
         self._tab_avvisi = QTableWidget(0, 5, card)
         self._tab_avvisi.setHorizontalHeaderLabels(["DATA", "TIPO", "OGGETTO", "MESSAGGIO", "STATO"])
         self._tab_avvisi.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        self._tab_avvisi.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
         self._tab_avvisi.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
-        self._tab_avvisi.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        header = self._tab_avvisi.horizontalHeader()
+        header.setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
+        header.setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
+        header.setSectionResizeMode(2, QHeaderView.ResizeMode.Stretch)
+        header.setSectionResizeMode(3, QHeaderView.ResizeMode.Stretch)
+        header.setSectionResizeMode(4, QHeaderView.ResizeMode.Fixed)
+        self._tab_avvisi.setColumnWidth(4, 125)
         configura_tabella_moderna(self._tab_avvisi)
+        self._tab_avvisi.currentCellChanged.connect(
+            lambda row, _c, _pr, _pc: self._aggiorna_dettaglio_avviso(row)
+        )
         c_lay.addWidget(self._tab_avvisi)
         lay.addWidget(card, 1)
 
+        # Riquadro fisso sotto la tabella per leggere per intero oggetto e messaggio dell'avviso selezionato.
+        card_dett = QFrame(self.pageAvvisi)
+        card_dett.setObjectName("Card")
+        d_lay = QVBoxLayout(card_dett)
+        d_lay.setContentsMargins(18, 14, 18, 16)
+        d_lay.setSpacing(8)
+
+        top_dett = QHBoxLayout()
+        cap_dett = QLabel("DETTAGLIO AVVISO SELEZIONATO", card_dett)
+        cap_dett.setObjectName("MicroLabel")
+        self._lbl_avviso_meta = QLabel("", card_dett)
+        self._lbl_avviso_meta.setObjectName("MutedLabel")
+        self._lbl_avviso_badge = QLabel("", card_dett)
+        self._lbl_avviso_badge.setVisible(False)
+        top_dett.addWidget(cap_dett)
+        top_dett.addStretch()
+        top_dett.addWidget(self._lbl_avviso_meta)
+        top_dett.addSpacing(8)
+        top_dett.addWidget(self._lbl_avviso_badge)
+        d_lay.addLayout(top_dett)
+
+        self._lbl_avviso_oggetto = QLabel("Seleziona un avviso dalla tabella per leggerne il contenuto completo.", card_dett)
+        self._lbl_avviso_oggetto.setWordWrap(True)
+        self._lbl_avviso_oggetto.setStyleSheet("color: #182F2A; font-size: 15px; font-weight: 700;")
+        d_lay.addWidget(self._lbl_avviso_oggetto)
+
+        self._txt_avviso_messaggio = QPlainTextEdit(card_dett)
+        self._txt_avviso_messaggio.setReadOnly(True)
+        self._txt_avviso_messaggio.setPlaceholderText("Il testo integrale del messaggio apparira' qui.")
+        self._txt_avviso_messaggio.setFixedHeight(84)
+        self._txt_avviso_messaggio.setStyleSheet(
+            "QPlainTextEdit { background-color: #F9FBFA; color: #182F2A; "
+            "border: 1px solid #DFE7E3; border-radius: 8px; padding: 8px 10px; font-size: 13px; }"
+        )
+        d_lay.addWidget(self._txt_avviso_messaggio)
+        lay.addWidget(card_dett)
+
+    # Aggiorna il riquadro di lettura inferiore in base alla riga selezionata nella tabella avvisi.
+    def _aggiorna_dettaglio_avviso(self, row: int) -> None:
+        if row < 0 or row >= len(self._avvisi):
+            self._lbl_avviso_oggetto.setText("Seleziona un avviso dalla tabella per leggerne il contenuto completo.")
+            self._lbl_avviso_meta.setText("")
+            self._lbl_avviso_badge.setVisible(False)
+            self._txt_avviso_messaggio.clear()
+            self._btn_avviso_letto.setEnabled(False)
+            return
+        avv = self._avvisi[row]
+        letto = avv.getStatoLettura()
+        self._lbl_avviso_oggetto.setText(avv.getOggetto())
+        self._lbl_avviso_meta.setText(
+            f"{avv.getTipo().value}  ·  {avv.getDataEmissione().strftime('%d/%m/%Y')}"
+        )
+        aggiorna_badge(self._lbl_avviso_badge, "Letto" if letto else "Da leggere", "neutral" if letto else "amber")
+        self._lbl_avviso_badge.setVisible(True)
+        self._txt_avviso_messaggio.setPlainText(avv.getMessaggio())
+        self._btn_avviso_letto.setEnabled(not letto)
+
     # Ricarica gli avvisi e aggiorna il contatore dei messaggi non letti nella sidebar.
     def _aggiorna_avvisi(self) -> None:
+        prev_row = self._tab_avvisi.currentRow()
         self._avvisi = self._servizi.scadenze.elencaAvvisiCliente(self._cliente.getId())
         non_letti = sum(1 for a in self._avvisi if not a.getStatoLettura())
         self.btnNavAvvisi.setText(f"Avvisi ({non_letti})" if non_letti > 0 else "Avvisi")
 
+        self._tab_avvisi.blockSignals(True)
         self._tab_avvisi.setRowCount(len(self._avvisi))
         for idx, avv in enumerate(self._avvisi):
             letto = avv.getStatoLettura()
+            it_ogg = QTableWidgetItem(avv.getOggetto())
+            it_ogg.setToolTip(avv.getOggetto())
+            it_msg = QTableWidgetItem(avv.getMessaggio())
+            it_msg.setToolTip(avv.getMessaggio())
             self._tab_avvisi.setItem(idx, 0, QTableWidgetItem(avv.getDataEmissione().strftime("%d/%m/%Y")))
             self._tab_avvisi.setItem(idx, 1, QTableWidgetItem(avv.getTipo().value))
-            self._tab_avvisi.setItem(idx, 2, QTableWidgetItem(avv.getOggetto()))
-            self._tab_avvisi.setItem(idx, 3, QTableWidgetItem(avv.getMessaggio()))
+            self._tab_avvisi.setItem(idx, 2, it_ogg)
+            self._tab_avvisi.setItem(idx, 3, it_msg)
             self._tab_avvisi.setCellWidget(
                 idx,
                 4,
                 crea_cella_badge("Letto" if letto else "Da leggere", "neutral" if letto else "amber"),
             )
+        self._tab_avvisi.blockSignals(False)
+
+        if self._avvisi:
+            target = prev_row if 0 <= prev_row < len(self._avvisi) else 0
+            self._tab_avvisi.selectRow(target)
+            self._aggiorna_dettaglio_avviso(target)
+        else:
+            self._aggiorna_dettaglio_avviso(-1)
 
     # Marca come letto l'avviso selezionato nella tabella.
     def _segna_avviso_letto(self) -> None:

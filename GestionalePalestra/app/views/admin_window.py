@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime, time
+from datetime import date, datetime, time, timedelta
 from typing import Any, Callable, Optional
 
 from PyQt6 import uic
@@ -1038,7 +1038,7 @@ class AdminWindow(QMainWindow):
             except Exception as exc:
                 QMessageBox.warning(dlg, "Errore", str(exc))
 
-    # Apre il dialogo per registrare una sospensione temporanea di un abbonamento attivo (RF9).
+    # Apre il dialogo per registrare una sospensione temporanea previa conferma riepilogativa (RF9, UC9).
     def _sospendi_abbonamento(self) -> None:
         abb = self._abbonamento_selezionato()
         if abb is None:
@@ -1056,27 +1056,61 @@ class AdminWindow(QMainWindow):
         form.addRow("Data Fine:", fine)
         form.addRow("Causale:", causale)
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel, dlg)
-        buttons.accepted.connect(dlg.accept)
         buttons.rejected.connect(dlg.reject)
         form.addRow(buttons)
-        while dlg.exec() == QDialog.DialogCode.Accepted:
-            try:
-                self._servizi.abbonamenti.sospendi(
-                    abb.getId(),
-                    inizio.date().toPyDate(),
-                    fine.date().toPyDate(),
-                    causale.text(),
+
+        # Valida i campi, chiede conferma con riepilogo della nuova scadenza e salva la sospensione.
+        def _conferma_e_salva() -> None:
+            d_inizio = inizio.date().toPyDate()
+            d_fine = fine.date().toPyDate()
+            testo_causale = causale.text().strip()
+            if (
+                d_fine >= d_inizio
+                and testo_causale
+                and self._servizi.abbonamenti.valutaIdoneitaEPeriodo(abb.getId(), d_inizio, d_fine)
+            ):
+                giorni = (d_fine - d_inizio).days + 1
+                nuova_scad = abb.getDataScadenza() + timedelta(days=giorni)
+                risp = QMessageBox.question(
+                    dlg,
+                    "Conferma sospensione",
+                    f"Confermi la sospensione dell'abbonamento #{abb.getId()} "
+                    f"({abb.getTipologia().getNomeTipologia()})?\n\n"
+                    f"Periodo: dal {d_inizio.strftime('%d/%m/%Y')} al {d_fine.strftime('%d/%m/%Y')} "
+                    f"({giorni} giorni)\n"
+                    f"Causale: {testo_causale}\n"
+                    f"Nuova scadenza prevista: {nuova_scad.strftime('%d/%m/%Y')}",
+                    QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                    QMessageBox.StandardButton.No,
                 )
-                self.aggiorna_tutto()
-                return
+                if risp != QMessageBox.StandardButton.Yes:
+                    return
+            try:
+                self._servizi.abbonamenti.sospendi(abb.getId(), d_inizio, d_fine, causale.text())
+                dlg.accept()
             except Exception as exc:
                 QMessageBox.warning(dlg, "Errore", str(exc))
 
-    # Imposta lo stato ANNULLATO sull'abbonamento selezionato (RF9, RF10).
+        buttons.accepted.connect(_conferma_e_salva)
+        if dlg.exec() == QDialog.DialogCode.Accepted:
+            self.aggiorna_tutto()
+
+    # Chiede conferma e imposta lo stato ANNULLATO sull'abbonamento selezionato (RF9, UC9).
     def _annulla_abbonamento(self) -> None:
         abb = self._abbonamento_selezionato()
         if abb is None:
             QMessageBox.information(self, "Selezione", "Selezionare un abbonamento dalla tabella.")
+            return
+        risp = QMessageBox.question(
+            self,
+            "Conferma annullamento",
+            f"Confermi l'annullamento definitivo dell'abbonamento #{abb.getId()} "
+            f"({abb.getTipologia().getNomeTipologia()})?\n"
+            "L'operazione non puo' essere annullata.",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if risp != QMessageBox.StandardButton.Yes:
             return
         try:
             self._servizi.abbonamenti.annullaAbbonamento(abb.getId())
