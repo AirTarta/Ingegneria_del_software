@@ -48,8 +48,8 @@ class TestIntegrazioneSQLite(unittest.TestCase):
         self.servizi.anagrafica.creaOAggiornaAccount(allenatore.getId(), "luca", "LucaPass1!")
         return cliente, allenatore
 
-    # Verifica primo avvio (UC1), hashing password (RNF4), login e controllo permessi per ruolo.
-    def test_autenticazione_primo_avvio_e_permessi_ruolo_rf1_rnf4(self) -> None:
+    # Verifica primo avvio, hashing password, login e controllo permessi per ruolo.
+    def test_autenticazione_primo_avvio_e_permessi(self) -> None:
         self.assertTrue(self.servizi.autenticazione.verificaPrimoAvvio())
         cliente, _ = self._setup_admin_e_utenti()
         self.assertFalse(self.servizi.autenticazione.verificaPrimoAvvio())
@@ -67,8 +67,8 @@ class TestIntegrazioneSQLite(unittest.TestCase):
         letto = self.servizi.anagrafica.consultaCliente(cliente.getId())
         self.assertEqual(letto.getEmail(), "mario@palestra.it")
 
-    # Verifica attivazione, proroga, sospensione manuale e cambio tipologia abbonamenti (RF9, RF10).
-    def test_abbonamenti_sospensione_e_ricalcolo_scadenze_rf9_rf10(self) -> None:
+    # Verifica attivazione, proroga, sospensione manuale e cambio tipologia abbonamenti.
+    def test_abbonamenti_sospensione_e_scadenze(self) -> None:
         cliente, _ = self._setup_admin_e_utenti()
         mensile = self.servizi.abbonamenti.creaTipologiaAbbonamento("Mensile", 30, 49.90)
         annuale = self.servizi.abbonamenti.creaTipologiaAbbonamento("Annuale", 365, 450.0)
@@ -96,8 +96,8 @@ class TestIntegrazioneSQLite(unittest.TestCase):
         abb2 = self.servizi.abbonamenti.cambiaTipologiaAbbonamento(abb2.getId(), annuale.getId())
         self.assertEqual(abb2.getDataScadenza(), date(2026, 3, 1) + timedelta(days=365))
 
-    # Verifica sospensione medica automatica, avviso e riattivazione con nuovo certificato (RF21, RF22).
-    def test_verifica_scadenze_sospensione_medica_e_avvisi_rf21_rf22(self) -> None:
+    # Verifica sospensione medica automatica, avviso e riattivazione con nuovo certificato.
+    def test_scadenze_sospensione_medica_e_avvisi(self) -> None:
         cliente, _ = self._setup_admin_e_utenti()
         annuale = self.servizi.abbonamenti.creaTipologiaAbbonamento("Annuale", 365, 400.0)
         oggi = date.today()
@@ -135,8 +135,8 @@ class TestIntegrazioneSQLite(unittest.TestCase):
         assert abb_riattivato is not None
         self.assertEqual(abb_riattivato.getStato(), StatoAbbonamento.ATTIVO)
 
-    # Verifica prenotazione lezione, blocco per capienza piena e ripristino posto su disdetta (RF14, RF15).
-    def test_prenotazioni_capienza_e_disdetta_rf14_rf15(self) -> None:
+    # Verifica prenotazione lezione, blocco per capienza piena e ripristino posto su disdetta.
+    def test_prenotazioni_capienza_e_disdetta(self) -> None:
         cliente1, allenatore = self._setup_admin_e_utenti()
         cliente2 = self.servizi.anagrafica.salvaCliente(
             Cliente("Giulia", "Verdi", "giulia@palestra.it", "3339998888")
@@ -161,8 +161,8 @@ class TestIntegrazioneSQLite(unittest.TestCase):
         pren2 = self.servizi.prenotazioni.prenotaLezione(cliente2.getId(), lezione.getId())
         self.assertEqual(pren2.getStato(), StatoPrenotazione.CONFERMATA)
 
-    # Verifica registrazione pagamento, generazione ricevuta PDF e report incassi mensili (RF8, RF12, RF20).
-    def test_pagamenti_ricevuta_e_statistiche_rf8_rf12_rf20(self) -> None:
+    # Verifica registrazione pagamento, generazione ricevuta PDF e report incassi mensili.
+    def test_pagamenti_ricevuta_e_statistiche(self) -> None:
         cliente, _ = self._setup_admin_e_utenti()
         oggi = date.today()
         pag = self.servizi.pagamenti.registraPagamento({
@@ -180,8 +180,8 @@ class TestIntegrazioneSQLite(unittest.TestCase):
         totale = self.servizi.statistiche.reportIncassiMensili(oggi.year, oggi.month)
         self.assertEqual(totale, Decimal("65.50"))
 
-    # Verifica turni allenatore, scheda allenamento e ciclo completo di backup/ripristino (RF7, RF16, RF23).
-    def test_turni_schede_e_backup_ripristino_rf7_rf16_rf23(self) -> None:
+    # Verifica turni allenatore, scheda allenamento e ciclo completo di backup/ripristino.
+    def test_turni_schede_e_backup_ripristino(self) -> None:
         cliente, allenatore = self._setup_admin_e_utenti()
         turno = self.servizi.corsiTurni.salvaTurno(
             allenatore.getId(),
@@ -290,7 +290,7 @@ class TestIntegrazioneSQLite(unittest.TestCase):
         assert lez_agg is not None
         self.assertEqual(lez_agg.getPostiPrenotati(), 1)
 
-    # Regressione Bug 5: deduplicazione avvisi multi-giorno, promemoria lezioni e solleciti pagamenti (RF22).
+    # Regressione Bug 5: deduplicazione avvisi multi-giorno, promemoria lezioni e solleciti pagamenti.
     def test_regressione_avvisi_deduplicazione_promemoria_e_solleciti_bug5(self) -> None:
         cliente, allenatore = self._setup_admin_e_utenti()
         oggi = date.today() + timedelta(days=30)
@@ -351,8 +351,8 @@ class TestIntegrazioneSQLite(unittest.TestCase):
         copie = self.servizi.backup.elencaCopie()
         self.assertTrue(any(c.getNomeFile() == copia.getNomeFile() for c in copie))
 
-    # Regressione Bug 7 (RNF5): violazioni SQLite tradotte in ValueError chiari in italiano.
-    def test_regressione_errori_sqlite_in_italiano_bug7_rnf5(self) -> None:
+    # Regressione Bug 7: violazioni SQLite tradotte in ValueError chiari in italiano.
+    def test_regressione_errori_sqlite_in_italiano(self) -> None:
         cliente, allenatore = self._setup_admin_e_utenti()
         # Username duplicato -> ValueError in italiano
         with self.assertRaises(ValueError) as ctx_user:
@@ -461,8 +461,8 @@ class TestIntegrazioneSQLite(unittest.TestCase):
         assert abb_finale is not None
         self.assertEqual(abb_finale.getStato(), StatoAbbonamento.ATTIVO)
 
-    # Verifica che il backup automatico (RF23) venga eseguito a prescindere dal ruolo loggato e senza duplicati giornalieri.
-    def test_backup_automatico_indipendente_dal_ruolo_rf23(self) -> None:
+    # Verifica che il backup automatico venga eseguito a prescindere dal ruolo loggato e senza duplicati giornalieri.
+    def test_backup_automatico_indipendente_dal_ruolo(self) -> None:
         self._setup_admin_e_utenti()
         self.servizi.backup.configuraOrario(time(22, 0))
 
@@ -512,8 +512,8 @@ class TestIntegrazioneSQLite(unittest.TestCase):
         # Un pagamento non collegato ad alcun abbonamento resta consentito.
         self.servizi.pagamenti.registraPagamento(dati(StatoPagamento.COMPLETATO, con_abb=False))
 
-    # Verifica blocco prenotazione e disdetta su lezioni gia' iniziate (RF14, RF15).
-    def test_blocco_prenotazione_e_disdetta_lezioni_gia_iniziate_rf14_rf15(self) -> None:
+    # Verifica blocco prenotazione e disdetta su lezioni gia' iniziate.
+    def test_blocco_prenotazione_e_disdetta_lezioni_iniziate(self) -> None:
         cliente, allenatore = self._setup_admin_e_utenti()
         corso = self.servizi.corsiTurni.salvaCorso(Corso(allenatore, "Spinning", "Cardio", 5), allenatore.getId())
 

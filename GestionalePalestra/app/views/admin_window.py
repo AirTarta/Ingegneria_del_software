@@ -1,4 +1,4 @@
-# Finestra principale per il ruolo Amministratore caricata da admin_window.ui (RF2-RF12, RF19-RF23).
+# Finestra principale per il ruolo Amministratore caricata da admin_window.ui.
 
 from __future__ import annotations
 
@@ -198,7 +198,7 @@ class AdminWindow(QMainWindow):
         self._servizi.autenticazione.chiudiSessione()
         self._on_logout()
 
-    # --- Sezione 1: Clienti e Account (RF2, RF11, da admin_window.ui) ---
+    # --- Sezione 1: Clienti e Account (da admin_window.ui) ---
 
     # Restituisce il cliente correntemente selezionato nella tabella filtrata.
     def _cliente_selezionato(self) -> Optional[Cliente]:
@@ -469,7 +469,7 @@ class AdminWindow(QMainWindow):
         except Exception as exc:
             QMessageBox.warning(self, "Errore", str(exc))
 
-    # Apre il dialogo per creare o aggiornare username e password di un utilizzatore (RNF4).
+    # Apre il dialogo per creare o aggiornare username e password di un utilizzatore.
     def _dialog_account(self, id_utilizzatore: int, etichetta: str) -> None:
         dlg = QDialog(self)
         dlg.setWindowTitle(f"Account - {etichetta}")
@@ -500,7 +500,7 @@ class AdminWindow(QMainWindow):
             return
         self._dialog_account(c.getId(), f"{c.getNome()} {c.getCognome()}")
 
-    # Carica un certificato medico con scadenza per il cliente selezionato (RF2, RF21).
+    # Carica un certificato medico con scadenza per il cliente selezionato.
     def _registra_certificato(self) -> None:
         c = self._cliente_selezionato()
         if c is None:
@@ -555,7 +555,7 @@ class AdminWindow(QMainWindow):
             except Exception as exc:
                 QMessageBox.warning(dlg, "Errore", str(exc))
 
-    # Carica un documento o consenso generico nell'archivio del cliente selezionato (RF2).
+    # Carica un documento o consenso generico nell'archivio del cliente selezionato.
     def _carica_documento(self) -> None:
         c = self._cliente_selezionato()
         if c is None:
@@ -602,7 +602,7 @@ class AdminWindow(QMainWindow):
             except Exception as exc:
                 QMessageBox.warning(dlg, "Errore", str(exc))
 
-    # --- Sezione 2: Allenatori (RF3) ---
+    # --- Sezione 2: Allenatori ---
 
     # Costruisce la pagina anagrafica allenatori dentro pageAllenatori del file .ui.
     def _popola_pagina_allenatori(self) -> None:
@@ -745,7 +745,7 @@ class AdminWindow(QMainWindow):
             return
         self._dialog_account(a.getId(), f"{a.getNome()} {a.getCognome()}")
 
-    # --- Sezione 3: Abbonamenti e Tipologie (RF5, RF9, RF10, RF11) ---
+    # --- Sezione 3: Abbonamenti e Tipologie ---
 
     # Costruisce la pagina catalogo tipologie e gestione abbonamenti cliente.
     def _popola_pagina_abbonamenti(self) -> None:
@@ -848,7 +848,7 @@ class AdminWindow(QMainWindow):
         self._cmb_abb_cliente.blockSignals(False)
         self._aggiorna_abbonamenti_cliente()
 
-    # Apre il dialogo per creare o modificare una tipologia di abbonamento (RF5).
+    # Apre il dialogo per creare o modificare una tipologia di abbonamento.
     def _dialog_tipologia(self, tip: Optional[TipologiaAbbonamento]) -> None:
         dlg = QDialog(self)
         dlg.setWindowTitle("Nuova Tipologia" if tip is None else "Modifica Tipologia")
@@ -927,7 +927,7 @@ class AdminWindow(QMainWindow):
             return None
         return self._abbonamenti_cliente[row]
 
-    # Apre il dialogo per attivare un nuovo abbonamento sul cliente selezionato (RF10).
+    # Apre il dialogo per attivare un nuovo abbonamento sul cliente selezionato.
     def _attiva_abbonamento(self) -> None:
         id_cliente = self._cmb_abb_cliente.currentData()
         if id_cliente is None or not self._tipologie:
@@ -960,7 +960,7 @@ class AdminWindow(QMainWindow):
             except Exception as exc:
                 QMessageBox.warning(dlg, "Errore", str(exc))
 
-    # Apre il dialogo per rinnovare l'abbonamento selezionato (RF10).
+    # Apre il dialogo per rinnovare l'abbonamento selezionato.
     def _rinnova_abbonamento(self) -> None:
         abb = self._abbonamento_selezionato()
         if abb is None or not self._tipologie:
@@ -988,7 +988,7 @@ class AdminWindow(QMainWindow):
             except Exception as exc:
                 QMessageBox.warning(dlg, "Errore", str(exc))
 
-    # Apre il dialogo per prorogare la scadenza dell'abbonamento selezionato di N mesi (RF10).
+    # Apre il dialogo per prorogare la scadenza dell'abbonamento selezionato di N mesi.
     def _proroga_abbonamento(self) -> None:
         abb = self._abbonamento_selezionato()
         if abb is None:
@@ -1013,7 +1013,7 @@ class AdminWindow(QMainWindow):
             except Exception as exc:
                 QMessageBox.warning(dlg, "Errore", str(exc))
 
-    # Apre il dialogo per cambiare la tipologia di un abbonamento attivo (RF10).
+    # Apre il dialogo per cambiare la tipologia di un abbonamento attivo.
     def _cambia_tipologia_abbonamento(self) -> None:
         abb = self._abbonamento_selezionato()
         if abb is None or not self._tipologie:
@@ -1038,7 +1038,7 @@ class AdminWindow(QMainWindow):
             except Exception as exc:
                 QMessageBox.warning(dlg, "Errore", str(exc))
 
-    # Apre il dialogo per registrare una sospensione temporanea previa conferma riepilogativa (RF9, UC9).
+    # Apre il dialogo per registrare una sospensione temporanea previa conferma riepilogativa.
     def _sospendi_abbonamento(self) -> None:
         abb = self._abbonamento_selezionato()
         if abb is None:
@@ -1095,7 +1095,7 @@ class AdminWindow(QMainWindow):
         if dlg.exec() == QDialog.DialogCode.Accepted:
             self.aggiorna_tutto()
 
-    # Chiede conferma e imposta lo stato ANNULLATO sull'abbonamento selezionato (RF9, UC9).
+    # Chiede conferma e imposta lo stato ANNULLATO sull'abbonamento selezionato.
     def _annulla_abbonamento(self) -> None:
         abb = self._abbonamento_selezionato()
         if abb is None:
@@ -1118,7 +1118,7 @@ class AdminWindow(QMainWindow):
         except Exception as exc:
             QMessageBox.warning(self, "Errore", str(exc))
 
-    # --- Sezione 4: Corsi e lezioni (RF6) ---
+    # --- Sezione 4: Corsi e lezioni ---
 
     # Costruisce la pagina dedicata al catalogo corsi e alle lezioni programmate.
     def _popola_pagina_corsi(self) -> None:
@@ -1180,7 +1180,7 @@ class AdminWindow(QMainWindow):
         l_layout.addWidget(self._tab_lezioni)
         lay.addWidget(box_lez, 1)
 
-    # --- Sezione 5: Turni allenatori (RF7) ---
+    # --- Sezione 5: Turni allenatori ---
 
     # Costruisce la pagina dedicata alla pianificazione settimanale dei turni allenatore.
     def _popola_pagina_turni(self) -> None:
@@ -1276,7 +1276,7 @@ class AdminWindow(QMainWindow):
         self._cmb_turno_allenatore.blockSignals(False)
         self._aggiorna_turni_allenatore()
 
-    # Apre il modulo di creazione o modifica di un corso (RF6).
+    # Apre il modulo di creazione o modifica di un corso.
     def _dialog_corso(self, corso: Optional[Corso]) -> None:
         if not self._allenatori:
             QMessageBox.information(self, "Dati mancanti", "Registrare almeno un allenatore prima di creare un corso.")
@@ -1338,7 +1338,7 @@ class AdminWindow(QMainWindow):
         except Exception as exc:
             QMessageBox.warning(self, "Errore", str(exc))
 
-    # Apre il dialogo per pianificare una nuova lezione sul corso selezionato (RF6).
+    # Apre il dialogo per pianificare una nuova lezione sul corso selezionato.
     def _nuova_lezione(self) -> None:
         row = self._tab_corsi.currentRow()
         if row < 0 or row >= len(self._corsi):
@@ -1380,7 +1380,7 @@ class AdminWindow(QMainWindow):
             self._tab_turni.setItem(idx, 3, QTableWidgetItem(t.getOraFine().strftime("%H:%M")))
             self._tab_turni.setItem(idx, 4, QTableWidgetItem(t.getMansione()))
 
-    # Apre il modulo per aggiungere o modificare un turno settimanale (RF7).
+    # Apre il modulo per aggiungere o modificare un turno settimanale.
     def _dialog_turno(self, turno: Optional[Turno]) -> None:
         id_all = self._cmb_turno_allenatore.currentData()
         if id_all is None:
@@ -1444,7 +1444,7 @@ class AdminWindow(QMainWindow):
         except Exception as exc:
             QMessageBox.warning(self, "Errore", str(exc))
 
-    # --- Sezione 6: Pagamenti e ricevute (RF8, RF12, RF19) ---
+    # --- Sezione 6: Pagamenti e ricevute ---
 
     # Costruisce la pagina dedicata allo storico pagamenti e alla generazione ricevute PDF.
     def _popola_pagina_pagamenti(self) -> None:
@@ -1529,7 +1529,7 @@ class AdminWindow(QMainWindow):
             self._tab_pagamenti.setItem(idx, 5, QTableWidgetItem(p.getCausale()))
             self._tab_pagamenti.setCellWidget(idx, 6, crea_cella_badge(es.value.capitalize(), var))
 
-    # Apre il modulo per registrare un nuovo pagamento comprensivo di esito (RF12).
+    # Apre il modulo per registrare un nuovo pagamento comprensivo di esito.
     def _registra_pagamento(self) -> None:
         if not self._clienti:
             QMessageBox.information(self, "Dati mancanti", "Nessun cliente registrato.")
@@ -1617,7 +1617,7 @@ class AdminWindow(QMainWindow):
             except Exception as exc:
                 QMessageBox.warning(dlg, "Errore", str(exc))
 
-    # Compone e apre la finestra di anteprima, stampa ed esportazione PDF della ricevuta (UC8).
+    # Compone e apre la finestra di anteprima, stampa ed esportazione PDF della ricevuta.
     def _visualizza_ricevuta(self) -> None:
         row = self._tab_pagamenti.currentRow()
         if row < 0 or row >= len(self._pagamenti):
@@ -1629,7 +1629,7 @@ class AdminWindow(QMainWindow):
         except Exception as exc:
             QMessageBox.warning(self, "Ricevuta non disponibile", str(exc))
 
-    # --- Sezione 7: Statistiche (RF20) ---
+    # --- Sezione 7: Statistiche ---
 
     # Costruisce la pagina dedicata ai report incassi mensili e all'occupazione corsi.
     def _popola_pagina_statistiche(self) -> None:
@@ -1693,7 +1693,7 @@ class AdminWindow(QMainWindow):
         lay.addWidget(box_occ)
         lay.addStretch()
 
-    # --- Sezione 8: Scadenze e avvisi (RF21, RF22) ---
+    # --- Sezione 8: Scadenze e avvisi ---
 
     # Costruisce la pagina per l'esecuzione manuale e il monitoraggio delle scadenze.
     def _popola_pagina_scadenze(self) -> None:
@@ -1737,7 +1737,7 @@ class AdminWindow(QMainWindow):
         lay.addWidget(card)
         lay.addStretch()
 
-    # --- Sezione 9: Backup e ripristino (RF23) ---
+    # --- Sezione 9: Backup e ripristino ---
 
     # Costruisce la pagina di configurazione orario automatico, backup immediato e ripristino copie.
     def _popola_pagina_backup(self) -> None:
@@ -1790,7 +1790,7 @@ class AdminWindow(QMainWindow):
         b_layout.addWidget(self._tab_backup)
         lay.addWidget(card, 1)
 
-    # Calcola e mostra il totale degli incassi mensili confermati (RF20).
+    # Calcola e mostra il totale degli incassi mensili confermati.
     def _calcola_incassi(self) -> None:
         try:
             tot = self._servizi.statistiche.reportIncassiMensili(
@@ -1800,7 +1800,7 @@ class AdminWindow(QMainWindow):
         except Exception as exc:
             QMessageBox.warning(self, "Errore", str(exc))
 
-    # Calcola e mostra il tasso medio di occupazione dei corsi nell'intervallo scelto (RF20).
+    # Calcola e mostra il tasso medio di occupazione dei corsi nell'intervallo scelto.
     def _calcola_occupazione(self) -> None:
         try:
             rep = self._servizi.statistiche.statisticheOccupazione(
@@ -1814,7 +1814,7 @@ class AdminWindow(QMainWindow):
         except Exception as exc:
             QMessageBox.warning(self, "Errore", str(exc))
 
-    # Avvia manualmente la scansione scadenze e la generazione degli avvisi (RF21, RF22).
+    # Avvia manualmente la scansione scadenze e la generazione degli avvisi.
     def _esegui_verifica_scadenze(self) -> None:
         try:
             self._servizi.scadenze.verificaScadenze(date.today())
@@ -1839,7 +1839,7 @@ class AdminWindow(QMainWindow):
             self._tab_backup.setItem(idx, 2, QTableWidgetItem(b.getNomeFile()))
             self._tab_backup.setItem(idx, 3, QTableWidgetItem(str(b.getDimensione())))
 
-    # Salva il nuovo orario giornaliero del backup automatico (RF23).
+    # Salva il nuovo orario giornaliero del backup automatico.
     def _salva_orario_backup(self) -> None:
         try:
             t = self._time_backup.time()
@@ -1848,7 +1848,7 @@ class AdminWindow(QMainWindow):
         except Exception as exc:
             QMessageBox.warning(self, "Errore", str(exc))
 
-    # Avvia immediatamente un backup completo del database SQLite (RF23).
+    # Avvia immediatamente un backup completo del database SQLite.
     def _esegui_backup_ora(self) -> None:
         try:
             self._servizi.backup.eseguiBackupPianificato(datetime.now())
@@ -1857,7 +1857,7 @@ class AdminWindow(QMainWindow):
         except Exception as exc:
             QMessageBox.warning(self, "Errore", str(exc))
 
-    # Ripristina il database dalla copia di backup selezionata previa conferma (RF23).
+    # Ripristina il database dalla copia di backup selezionata previa conferma.
     def _ripristina_backup(self) -> None:
         row = self._tab_backup.currentRow()
         if row < 0 or row >= len(self._copie_backup):

@@ -8,7 +8,7 @@ from enum import Enum
 from app.utente.models import Allenatore, Cliente
 
 
-# Giorni della settimana per la pianificazione dei turni degli allenatori (RF7).
+# Giorni della settimana per la pianificazione dei turni degli allenatori.
 class GiornoSettimana(str, Enum):
 
     LUNEDI = "LUNEDI"
@@ -20,7 +20,7 @@ class GiornoSettimana(str, Enum):
     DOMENICA = "DOMENICA"
 
 
-# Stati della macchina a stati di una Prenotazione lezione (RF14, RF15, Figura 26).
+# Stati della macchina a stati di una Prenotazione lezione (Figura 26).
 class StatoPrenotazione(str, Enum):
 
     ANNULLATA = "ANNULLATA"
@@ -28,7 +28,7 @@ class StatoPrenotazione(str, Enum):
     EROGATA = "EROGATA"
 
 
-# Attivita' sportiva a catalogo con allenatore responsabile e capienza massima (RF6).
+# Attivita' sportiva a catalogo con allenatore responsabile e capienza massima.
 class Corso:
 
     # Inizializza il corso validando allenatore, nome, descrizione e capienza.
@@ -99,7 +99,7 @@ class Corso:
         self._capienzaMassima = capienzaMassima
 
 
-# Singola sessione a calendario di un Corso con controllo dei posti disponibili (RF13, RF14).
+# Singola sessione a calendario di un Corso con controllo dei posti disponibili.
 class Lezione:
 
     # Inizializza la lezione associandola al corso e validando data e ora.
@@ -163,7 +163,7 @@ class Lezione:
         self._postiPrenotati = postiPrenotati
 
 
-# Prenotazione di un posto effettuata da un Cliente per una Lezione (RF14, RF15, Figura 26).
+# Prenotazione di un posto effettuata da un Cliente per una Lezione (Figura 26).
 class Prenotazione:
 
     # Crea la prenotazione in stato iniziale CONFERMATA alla data odierna.
@@ -230,7 +230,7 @@ class Prenotazione:
         self._stato = stato
 
 
-# Piano di esercizi personalizzato assegnato da un Allenatore a un Cliente (RF16, RF17).
+# Piano di esercizi personalizzato assegnato da un Allenatore a un Cliente.
 class SchedaAllenamento:
 
     # Inizializza la scheda alla data odierna validando cliente, allenatore, esercizi e durata.
@@ -311,7 +311,7 @@ class SchedaAllenamento:
         self._esercizi = esercizi.strip()
 
 
-# Disponibilita' e mansione settimanale pianificata per un Allenatore (RF7, RF18).
+# Disponibilita' e mansione settimanale pianificata per un Allenatore.
 class Turno:
 
     # Inizializza il turno verificando allenatore, giorno, coerenza oraria (inizio < fine) e mansione.

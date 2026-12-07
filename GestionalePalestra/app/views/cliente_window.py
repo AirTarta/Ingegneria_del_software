@@ -1,4 +1,4 @@
-# Finestra principale per il ruolo Cliente caricata da cliente_window.ui (RF4, RF8, RF11-RF15, RF17, RF19, RF22).
+# Finestra principale per il ruolo Cliente caricata da cliente_window.ui.
 
 from __future__ import annotations
 
@@ -193,7 +193,7 @@ class ClienteWindow(QMainWindow):
             if w is not None:
                 w.deleteLater()
 
-    # --- Pagina 1: Calendario corsi settimanale a card (RF13, RF14, RF15) ---
+    # --- Pagina 1: Calendario corsi settimanale a card ---
 
     # Sposta la settimana visualizzata avanti o indietro di N giorni.
     def _sposta_settimana(self, delta_giorni: int) -> None:
@@ -303,7 +303,7 @@ class ClienteWindow(QMainWindow):
                 col_info.addWidget(lbl_desc)
             row.addLayout(col_info, 1)
 
-            # Colonna disponibilita' e pulsante azione (UC14)
+            # Colonna disponibilita' e pulsante azione
             col_azione = QVBoxLayout()
             col_azione.setSpacing(6)
             liberi = lez.postiDisponibili()
@@ -406,7 +406,7 @@ class ClienteWindow(QMainWindow):
 
         self._lay_cards_pren.addStretch()
 
-    # Esegue la prenotazione di una lezione tramite id (UC14).
+    # Esegue la prenotazione di una lezione tramite id.
     def _prenota_da_id(self, id_lezione: int) -> None:
         try:
             self._servizi.prenotazioni.prenotaLezione(self._cliente.getId(), id_lezione)
@@ -415,7 +415,7 @@ class ClienteWindow(QMainWindow):
         except Exception as exc:
             QMessageBox.warning(self, "Prenotazione non riuscita", str(exc))
 
-    # Chiede conferma al cliente ed esegue la disdetta di una prenotazione confermata tramite id (UC15).
+    # Chiede conferma al cliente ed esegue la disdetta di una prenotazione confermata tramite id.
     def _disdici_da_id(self, id_prenotazione: int) -> None:
         risp = QMessageBox.question(
             self,
@@ -433,7 +433,7 @@ class ClienteWindow(QMainWindow):
         except Exception as exc:
             QMessageBox.warning(self, "Errore", str(exc))
 
-    # --- Pagina 2: Le mie prenotazioni (storico completo RF14, RF15) ---
+    # --- Pagina 2: Le mie prenotazioni (storico completo) ---
 
     # Costruisce la pagina tabellare dello storico prenotazioni del cliente.
     def _popola_pagina_prenotazioni(self) -> None:
@@ -502,7 +502,7 @@ class ClienteWindow(QMainWindow):
             self._tab_prenotazioni.setCellWidget(idx, 4, crea_cella_badge(st.value.capitalize(), var))
         self._aggiorna_stato_btn_disdici_tabella(self._tab_prenotazioni.currentRow())
 
-    # Annulla la prenotazione selezionata dalla tabella storico (UC15).
+    # Annulla la prenotazione selezionata dalla tabella storico.
     def _disdici_prenotazione_tabella(self) -> None:
         row = self._tab_prenotazioni.currentRow()
         if row < 0 or row >= len(self._prenotazioni):
@@ -514,7 +514,7 @@ class ClienteWindow(QMainWindow):
             return
         self._disdici_da_id(pren.getId())
 
-    # --- Pagina 3: Scheda di allenamento (RF17) ---
+    # --- Pagina 3: Scheda di allenamento ---
 
     # Costruisce la vista in sola lettura della scheda di allenamento personale.
     def _popola_pagina_scheda(self) -> None:
@@ -578,7 +578,7 @@ class ClienteWindow(QMainWindow):
         self._lbl_scheda_durata.setText(f"{scheda.getDurataSettimane()} settimane")
         self._txt_scheda_esercizi.setPlainText(scheda.getEsercizi())
 
-    # --- Pagina 4: Abbonamento e certificato (RF11) ---
+    # --- Pagina 4: Abbonamento e certificato ---
 
     # Costruisce la vista riepilogativa di abbonamenti e certificato medico.
     def _popola_pagina_abbonamento(self) -> None:
@@ -661,7 +661,7 @@ class ClienteWindow(QMainWindow):
             self._tab_abbonamenti.setItem(idx, 3, QTableWidgetItem(abb.getDataScadenza().strftime("%d/%m/%Y")))
             self._tab_abbonamenti.setCellWidget(idx, 4, crea_cella_badge(st.value.capitalize(), var))
 
-    # --- Pagina 5: Pagamenti e ricevute (RF8, RF12, RF19) ---
+    # --- Pagina 5: Pagamenti e ricevute ---
 
     # Costruisce la pagina storico pagamenti e generazione ricevuta PDF.
     def _popola_pagina_pagamenti(self) -> None:
@@ -716,7 +716,7 @@ class ClienteWindow(QMainWindow):
             self._tab_pagamenti.setItem(idx, 4, QTableWidgetItem(f"{p.getImporto():.2f}"))
             self._tab_pagamenti.setCellWidget(idx, 5, crea_cella_badge(es.value.capitalize(), var))
 
-    # Apre il modulo di pagamento mantenendo i dati inseriti in caso di errore (RF12, UC12).
+    # Apre il modulo di pagamento mantenendo i dati inseriti in caso di errore.
     def _apri_registra_pagamento(self) -> None:
         dlg = QDialog(self)
         dlg.setWindowTitle("Effettua Pagamento")
@@ -782,7 +782,7 @@ class ClienteWindow(QMainWindow):
         if dlg.exec() == QDialog.DialogCode.Accepted:
             self._aggiorna_pagamenti()
 
-    # Genera e visualizza la ricevuta PDF del pagamento selezionato (UC8).
+    # Genera e visualizza la ricevuta PDF del pagamento selezionato.
     def _apri_ricevuta(self) -> None:
         row = self._tab_pagamenti.currentRow()
         if row < 0 or row >= len(self._pagamenti):
@@ -794,7 +794,7 @@ class ClienteWindow(QMainWindow):
         except Exception as exc:
             QMessageBox.warning(self, "Ricevuta non disponibile", str(exc))
 
-    # --- Pagina 6: Avvisi (RF22) ---
+    # --- Pagina 6: Avvisi ---
 
     # Costruisce la pagina degli avvisi ricevuti dal cliente con riquadro di lettura integrato.
     def _popola_pagina_avvisi(self) -> None:

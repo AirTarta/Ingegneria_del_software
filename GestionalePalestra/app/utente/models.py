@@ -11,7 +11,7 @@ from enum import Enum
 from typing import Optional
 
 
-# Ruoli previsti per gli utilizzatori del sistema (RF1).
+# Ruoli previsti per gli utilizzatori del sistema.
 class RuoloUtente(str, Enum):
 
     AMMINISTRATORE = "AMMINISTRATORE"
@@ -19,7 +19,7 @@ class RuoloUtente(str, Enum):
     CLIENTE = "CLIENTE"
 
 
-# Credenziali di accesso associate a un Utilizzatore con password hashata e salt individuale (RNF4).
+# Credenziali di accesso associate a un Utilizzatore con password hashata e salt individuale.
 class Account:
 
     _HASH_ALGO = "pbkdf2_sha256"
@@ -32,7 +32,7 @@ class Account:
         self.setUsername(username)
         self.setPasswordHash(passwordHash)
 
-    # Calcola l'hash PBKDF2-HMAC-SHA256 con salt individuale per una password in chiaro (RNF4).
+    # Calcola l'hash PBKDF2-HMAC-SHA256 con salt individuale per una password in chiaro.
     @classmethod
     def calcolaHashPassword(cls, password: str, salt: Optional[str] = None) -> str:
         # Impone lunghezza minima della password e genera un salt casuale se assente
@@ -283,7 +283,7 @@ class Cliente(Utilizzatore):
         self._percorsoFotografia = percorsoFotografia.strip()
 
 
-# Documento o certificato medico allegato in formato binario al profilo Cliente (RF2, RF21).
+# Documento o certificato medico allegato in formato binario al profilo Cliente.
 class DocumentoCliente:
 
     TIPO_CERTIFICATO_MEDICO = "CERTIFICATO_MEDICO"

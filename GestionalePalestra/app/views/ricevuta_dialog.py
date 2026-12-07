@@ -1,4 +1,4 @@
-# Finestra di dialogo per visualizzazione, stampa ed esportazione PDF della ricevuta fiscale (RF8, UC8).
+# Finestra di dialogo per visualizzazione, stampa ed esportazione PDF della ricevuta fiscale.
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ from app.amministrazione.models import PDF
 from app.views.styles import imposta_variante_pulsante
 
 
-# Dialog di anteprima della ricevuta generata dinamicamente senza duplicati nel database (RF8, UC8).
+# Dialog di anteprima della ricevuta generata dinamicamente senza duplicati nel database.
 class RicevutaDialog(QDialog):
     # Inizializza il dialogo di anteprima della ricevuta PDF con pulsanti di stampa ed esportazione.
     def __init__(self, pdf: PDF, parent: Optional[QWidget] = None) -> None:
@@ -56,7 +56,7 @@ class RicevutaDialog(QDialog):
         btn_row.addWidget(btn_chiudi)
         layout.addLayout(btn_row)
 
-    # Invia la ricevuta a una stampante fisica o virtuale tramite QPrintDialog (UC8 punto 4).
+    # Invia la ricevuta a una stampante fisica o virtuale tramite QPrintDialog.
     def _stampa_ricevuta(self) -> None:
         try:
             printer = QPrinter(QPrinter.PrinterMode.HighResolution)

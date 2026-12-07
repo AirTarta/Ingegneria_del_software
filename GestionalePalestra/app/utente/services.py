@@ -24,7 +24,7 @@ from app.utente.models import (
 )
 
 
-# Gestisce il login, il controllo del primo avvio e la sessione corrente (RF1, RNF4).
+# Gestisce il login, il controllo del primo avvio e la sessione corrente.
 class GestoreAutenticazione(IAutenticazione):
 
     # Inizializza il gestore autenticazione con il riferimento a IArchivio e nessuna sessione attiva.
@@ -35,11 +35,11 @@ class GestoreAutenticazione(IAutenticazione):
         self._accountCorrente: Optional[Account] = None
         self._utilizzatoreCorrente: Optional[Utilizzatore] = None
 
-    # Restituisce True quando non esistono account registrati nel database (UC1).
+    # Restituisce True quando non esistono account registrati nel database.
     def verificaPrimoAvvio(self) -> bool:
         return self._archivio.contaAccount() == 0
 
-    # Verifica le credenziali inserite rispetto all'hash salvato e avvia la sessione (RF1).
+    # Verifica le credenziali inserite rispetto all'hash salvato e avvia la sessione.
     def autentica(self, username: str, password: str) -> Account:
         if not isinstance(username, str) or not username.strip():
             raise ValueError("Inserire il nome utente.")
@@ -60,7 +60,7 @@ class GestoreAutenticazione(IAutenticazione):
         self._utilizzatoreCorrente = utilizzatore
         return account
 
-    # Registra il primo account Amministratore principale al primo avvio assoluto (UC1).
+    # Registra il primo account Amministratore principale al primo avvio assoluto.
     def configuraAmministratoreIniziale(
         self,
         amministratore: Amministratore,
@@ -92,7 +92,7 @@ class GestoreAutenticazione(IAutenticazione):
     def getUtilizzatoreCorrente(self) -> Optional[Utilizzatore]:
         return self._utilizzatoreCorrente
 
-    # Verifica che esista una sessione attiva e, se indicati, che il ruolo sia autorizzato (RF1, Cap. 6.1).
+    # Verifica che esista una sessione attiva e, se indicati, che il ruolo sia autorizzato (Cap. 6.1).
     def verificaRuolo(self, *ruoliAmmessi: RuoloUtente) -> Utilizzatore:
         if self._utilizzatoreCorrente is None:
             raise PermissionError("Accesso non autenticato: effettuare prima il login.")
@@ -101,7 +101,7 @@ class GestoreAutenticazione(IAutenticazione):
         return self._utilizzatoreCorrente
 
 
-# Gestisce l'anagrafica di clienti e allenatori, gli account e i certificati medici (RF2, RF3, RF4).
+# Gestisce l'anagrafica di clienti e allenatori, gli account e i certificati medici.
 class GestoreAnagrafica(IAnagrafica, IConsultazioneProfili, ICertificati):
 
     # Inizializza il gestore con archivio, riferimento opzionale a IScadenzeAbbonamenti e autenticazione.
@@ -117,7 +117,7 @@ class GestoreAnagrafica(IAnagrafica, IConsultazioneProfili, ICertificati):
         self._scadenzeAbbonamenti: Optional[IScadenzeAbbonamenti] = scadenzeAbbonamenti
         self._autenticazione: Optional[GestoreAutenticazione] = autenticazione
 
-    # Collega la porta IScadenzeAbbonamenti usata alla registrazione del certificato medico (RF21).
+    # Collega la porta IScadenzeAbbonamenti usata alla registrazione del certificato medico.
     def setScadenzeAbbonamenti(self, scadenzeAbbonamenti: IScadenzeAbbonamenti) -> None:
         self._scadenzeAbbonamenti = scadenzeAbbonamenti
 
@@ -130,7 +130,7 @@ class GestoreAnagrafica(IAnagrafica, IConsultazioneProfili, ICertificati):
         if self._autenticazione is not None:
             self._autenticazione.verificaRuolo(RuoloUtente.AMMINISTRATORE)
 
-    # Consente l'accesso ai dati di un cliente solo a staff autorizzato o al cliente stesso (RF4).
+    # Consente l'accesso ai dati di un cliente solo a staff autorizzato o al cliente stesso.
     def _verifica_accesso_cliente(self, idCliente: int) -> None:
         if self._autenticazione is not None:
             u = self._autenticazione.verificaRuolo(
@@ -141,7 +141,7 @@ class GestoreAnagrafica(IAnagrafica, IConsultazioneProfili, ICertificati):
             if u.getRuolo() == RuoloUtente.CLIENTE and u.getId() != idCliente:
                 raise PermissionError("Accesso negato al profilo di un altro cliente.")
 
-    # RF2. Crea una nuova anagrafica o aggiorna un cliente esistente dopo aver validato i dati.
+    # . Crea una nuova anagrafica o aggiorna un cliente esistente dopo aver validato i dati.
     def salvaCliente(self, cliente: Cliente) -> Cliente:
         self._verifica_admin()
         if not isinstance(cliente, Cliente):
@@ -150,7 +150,7 @@ class GestoreAnagrafica(IAnagrafica, IConsultazioneProfili, ICertificati):
         assert isinstance(salvato, Cliente)
         return salvato
 
-    # RF2. Recupera il profilo cliente o segnala che l'identificativo non esiste.
+    # . Recupera il profilo cliente o segnala che l'identificativo non esiste.
     def consultaCliente(self, idCliente: int) -> Cliente:
         self._verifica_accesso_cliente(idCliente)
         if not isinstance(idCliente, int) or idCliente <= 0:
@@ -160,13 +160,13 @@ class GestoreAnagrafica(IAnagrafica, IConsultazioneProfili, ICertificati):
             raise LookupError(f"Cliente con id {idCliente} non trovato.")
         return cliente
 
-    # RF2. Restituisce l'elenco completo dei clienti registrati (accessibile ad amministratori e allenatori).
+    # . Restituisce l'elenco completo dei clienti registrati (accessibile ad amministratori e allenatori).
     def elencaClienti(self) -> list[Cliente]:
         if self._autenticazione is not None:
             self._autenticazione.verificaRuolo(RuoloUtente.AMMINISTRATORE, RuoloUtente.ALLENATORE)
         return self._archivio.elencaClienti()
 
-    # RF3. Crea o aggiorna i dati anagrafici e la qualifica dell'allenatore.
+    # . Crea o aggiorna i dati anagrafici e la qualifica dell'allenatore.
     def salvaAllenatore(self, allenatore: Allenatore) -> Allenatore:
         self._verifica_admin()
         if not isinstance(allenatore, Allenatore):
@@ -175,7 +175,7 @@ class GestoreAnagrafica(IAnagrafica, IConsultazioneProfili, ICertificati):
         assert isinstance(salvato, Allenatore)
         return salvato
 
-    # RF3. Recupera il profilo allenatore o segnala che l'identificativo non esiste.
+    # . Recupera il profilo allenatore o segnala che l'identificativo non esiste.
     def consultaAllenatore(self, idAllenatore: int) -> Allenatore:
         if self._autenticazione is not None:
             self._autenticazione.verificaRuolo()
@@ -186,13 +186,13 @@ class GestoreAnagrafica(IAnagrafica, IConsultazioneProfili, ICertificati):
             raise LookupError(f"Allenatore con id {idAllenatore} non trovato.")
         return allenatore
 
-    # RF3. Restituisce l'elenco completo degli allenatori registrati.
+    # . Restituisce l'elenco completo degli allenatori registrati.
     def elencaAllenatori(self) -> list[Allenatore]:
         if self._autenticazione is not None:
             self._autenticazione.verificaRuolo()
         return self._archivio.elencaAllenatori()
 
-    # RF2/RF3. Elimina un profilo cliente o allenatore nel rispetto dei vincoli di integrita'.
+    # . Elimina un profilo cliente o allenatore nel rispetto dei vincoli di integrita'.
     def eliminaProfilo(self, idUtilizzatore: int) -> bool:
         self._verifica_admin()
         if not isinstance(idUtilizzatore, int) or idUtilizzatore <= 0:
@@ -203,7 +203,7 @@ class GestoreAnagrafica(IAnagrafica, IConsultazioneProfili, ICertificati):
                 raise ValueError("Non e' possibile eliminare il profilo attualmente autenticato.")
         return self._archivio.eliminaUtilizzatore(idUtilizzatore)
 
-    # RF2. Crea l'account dell'utilizzatore oppure ne aggiorna le credenziali salvando solo l'hash.
+    # . Crea l'account dell'utilizzatore oppure ne aggiorna le credenziali salvando solo l'hash.
     def creaOAggiornaAccount(self, idUtilizzatore: int, username: str, password: str) -> Account:
         self._verifica_admin()
         if not isinstance(idUtilizzatore, int) or idUtilizzatore <= 0:
@@ -216,7 +216,7 @@ class GestoreAnagrafica(IAnagrafica, IConsultazioneProfili, ICertificati):
         account = Account.creaDaPasswordInChiaro(username=username, password=password)
         return self._archivio.salvaAccount(idUtilizzatore, account)
 
-    # RF2/RF21. Registra il nuovo certificato medico e allinea la sospensione medica usando l'ultimo certificato caricato.
+    # . Registra il nuovo certificato medico e allinea la sospensione medica usando l'ultimo certificato caricato.
     def registraCertificato(self, idCliente: int, documento: DocumentoCliente) -> DocumentoCliente:
         self._verifica_admin()
         if not isinstance(idCliente, int) or idCliente <= 0:
@@ -241,14 +241,14 @@ class GestoreAnagrafica(IAnagrafica, IConsultazioneProfili, ICertificati):
                     self._scadenzeAbbonamenti.aggiornaPerScadenze(idCliente, oggi, ultimo.getDataScadenza())
         return salvato
 
-    # RF2. Salva un documento o consenso nell'archivio del cliente.
+    # . Salva un documento o consenso nell'archivio del cliente.
     def salvaDocumento(self, idCliente: int, documento: DocumentoCliente) -> DocumentoCliente:
         self._verifica_admin()
         if self._archivio.trovaCliente(idCliente) is None:
             raise LookupError(f"Cliente con id {idCliente} non trovato.")
         return self._archivio.salvaDocumentoCliente(idCliente, documento)
 
-    # RF2/RF4. Elenca i documenti associati al cliente.
+    # . Elenca i documenti associati al cliente.
     def elencaDocumentiCliente(self, idCliente: int) -> list[DocumentoCliente]:
         self._verifica_accesso_cliente(idCliente)
         return self._archivio.elencaDocumentiCliente(idCliente)
