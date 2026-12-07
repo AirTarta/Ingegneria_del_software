@@ -181,18 +181,24 @@ class GestoreScadenze:
     PREAVVISO_CERTIFICATO_GIORNI = 14
     TOLLERANZA_SOSPESIONE_CERTIFICATO_GIORNI = 7
 
-    # Inizializza il gestore scadenze con archivio e porte verso Utente e Amministrazione.
+    # Inizializza il gestore scadenze con archivio, porte collaboratrici e autenticazione opzionale.
     def __init__(
         self,
         archivio: IArchivio,
         certificati: Optional[ICertificati] = None,
         scadenzeAbbonamenti: Optional[IScadenzeAbbonamenti] = None,
+        autenticazione: Optional[GestoreAutenticazione] = None,
     ) -> None:
         if archivio is None:
             raise ValueError("Il riferimento a IArchivio e' obbligatorio.")
         self._archivio: IArchivio = archivio
         self._certificati: Optional[ICertificati] = certificati
         self._scadenzeAbbonamenti: Optional[IScadenzeAbbonamenti] = scadenzeAbbonamenti
+        self._autenticazione: Optional[GestoreAutenticazione] = autenticazione
+
+    # Collega il gestore autenticazione per riservare la lettura degli avvisi al cliente destinatario.
+    def setAutenticazione(self, autenticazione: GestoreAutenticazione) -> None:
+        self._autenticazione = autenticazione
 
     # Collega le porte ICertificati e IScadenzeAbbonamenti richieste dal componente.
     def setCollaboratori(
@@ -302,14 +308,30 @@ class GestoreScadenze:
 
         return creati
 
-    # Restituisce gli avvisi destinati al cliente in ordine cronologico inverso (RF22).
+    # Restituisce gli avvisi destinati al cliente in sessione in ordine cronologico inverso (RF1, RF22).
     def elencaAvvisiCliente(self, idCliente: int) -> list[Avviso]:
+        if not isinstance(idCliente, int) or isinstance(idCliente, bool) or idCliente <= 0:
+            raise ValueError("L'identificativo del cliente deve essere un intero positivo.")
+        if self._autenticazione is not None:
+            u = self._autenticazione.verificaRuolo(RuoloUtente.CLIENTE)
+            if u.getId() != idCliente:
+                raise PermissionError("Non puoi consultare gli avvisi destinati a un altro cliente.")
         return self._archivio.elencaAvvisiCliente(idCliente)
 
-    # Marca un avviso come letto e aggiorna il relativo record su database (RF22).
+    # Marca un avviso salvato come letto verificando che appartenga al cliente autenticato (RF1, RF22).
     def segnaAvvisoLetto(self, avviso: Avviso) -> Avviso:
+        if not isinstance(avviso, Avviso) or avviso.getId() <= 0:
+            raise ValueError("E' richiesto un avviso salvato valido.")
+        salvato = self._archivio.trovaAvviso(avviso.getId())
+        if salvato is None:
+            raise LookupError(f"Avviso {avviso.getId()} non trovato.")
+        if self._autenticazione is not None:
+            u = self._autenticazione.verificaRuolo(RuoloUtente.CLIENTE)
+            if salvato.getCliente().getId() != u.getId():
+                raise PermissionError("Non puoi modificare un avviso destinato a un altro cliente.")
+        salvato.segnaLetto()
         avviso.segnaLetto()
-        return self._archivio.salvaAvviso(avviso)
+        return self._archivio.salvaAvviso(salvato)
 
 
 # Aggrega i dati operativi e contabili per i report mensili e l'occupazione dei corsi (RF20).

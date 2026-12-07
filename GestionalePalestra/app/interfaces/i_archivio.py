@@ -279,6 +279,11 @@ class IArchivio(ABC):
     def salvaAvviso(self, avviso: Avviso) -> Avviso:
         pass
 
+    # Recupera un Avviso per identificativo, oppure None se assente.
+    @abstractmethod
+    def trovaAvviso(self, idAvviso: int) -> Optional[Avviso]:
+        pass
+
     # Restituisce gli avvisi destinati a un cliente.
     @abstractmethod
     def elencaAvvisiCliente(self, idCliente: int) -> list[Avviso]:

@@ -116,10 +116,14 @@ class TestIntegrazioneSQLite(unittest.TestCase):
         abb_sospeso = self.servizi.abbonamenti.consultaAbbonamento(abb.getId())
         assert abb_sospeso is not None
         self.assertEqual(abb_sospeso.getStato(), StatoAbbonamento.SOSPESO)
+        self.servizi.autenticazione.chiudiSessione()
+        self.servizi.autenticazione.autentica("mario", "MarioPass1!")
         avvisi = self.servizi.scadenze.elencaAvvisiCliente(cliente.getId())
         self.assertTrue(any("Certificato medico scaduto" in a.getOggetto() for a in avvisi))
 
         # Registrazione nuovo certificato valido -> rimozione automatica sospensione medica
+        self.servizi.autenticazione.chiudiSessione()
+        self.servizi.autenticazione.autentica("admin", "AdminPass123!")
         cert_nuovo = DocumentoCliente(
             cliente=cliente,
             tipo="Certificato Medico",
@@ -289,9 +293,9 @@ class TestIntegrazioneSQLite(unittest.TestCase):
     # Regressione Bug 5: deduplicazione avvisi multi-giorno, promemoria lezioni e solleciti pagamenti (RF22).
     def test_regressione_avvisi_deduplicazione_promemoria_e_solleciti_bug5(self) -> None:
         cliente, allenatore = self._setup_admin_e_utenti()
-        oggi = date(2026, 6, 1)
+        oggi = date.today() + timedelta(days=30)
         mensile = self.servizi.abbonamenti.creaTipologiaAbbonamento("Mensile", 30, 50.0)
-        self.servizi.abbonamenti.attivaAbbonamento(cliente.getId(), mensile.getId(), date(2026, 5, 5))
+        self.servizi.abbonamenti.attivaAbbonamento(cliente.getId(), mensile.getId(), oggi - timedelta(days=27))
 
         # Certificato in scadenza fra 10 giorni (emette PROMEMORIA)
         cert = DocumentoCliente(cliente, "Certificato Medico", b"%PDF-1.4", oggi + timedelta(days=10))
@@ -299,7 +303,9 @@ class TestIntegrazioneSQLite(unittest.TestCase):
 
         # Lezione prenotata per il giorno successivo -> promemoria lezione
         corso = self.servizi.corsiTurni.salvaCorso(Corso(allenatore, "Yoga", "Relax", 10), allenatore.getId())
-        lez = self.servizi.corsiTurni.salvaLezione(Lezione(corso, datetime(2026, 6, 2, 18, 0)))
+        lez = self.servizi.corsiTurni.salvaLezione(
+            Lezione(corso, datetime.combine(oggi + timedelta(days=1), time(18, 0)))
+        )
         self.servizi.prenotazioni.prenotaLezione(cliente.getId(), lez.getId())
 
         # Pagamento in attesa -> sollecito di pagamento
@@ -307,7 +313,7 @@ class TestIntegrazioneSQLite(unittest.TestCase):
             "idCliente": cliente.getId(),
             "importo": 50.0,
             "metodoPagamento": "Bonifico",
-            "causale": "Quota Giugno",
+            "causale": "Quota Mensile",
             "dataPagamento": oggi,
             "esito": StatoPagamento.IN_ATTESA,
         })
@@ -319,7 +325,9 @@ class TestIntegrazioneSQLite(unittest.TestCase):
         self.assertEqual(creati_g2, 0)
 
         # Dopo la scadenza dell'abbonamento/certificato viene emesso anche TipoAvviso.SCADENZA
-        self.servizi.scadenze.verificaScadenze(date(2026, 6, 20))
+        self.servizi.scadenze.verificaScadenze(oggi + timedelta(days=19))
+        self.servizi.autenticazione.chiudiSessione()
+        self.servizi.autenticazione.autentica("mario", "MarioPass1!")
         avvisi = self.servizi.scadenze.elencaAvvisiCliente(cliente.getId())
         tipi = {a.getTipo() for a in avvisi}
         self.assertIn(TipoAvviso.PROMEMORIA, tipi)
@@ -382,7 +390,7 @@ class TestIntegrazioneSQLite(unittest.TestCase):
 
         # Eliminazione corso bloccata finche' esistono lezioni con prenotazioni confermate.
         corso = self.servizi.corsiTurni.salvaCorso(Corso(allenatore, "Pilates", "Posturale", 8), allenatore.getId())
-        lez = self.servizi.corsiTurni.salvaLezione(Lezione(corso, datetime(2026, 7, 10, 10, 0)))
+        lez = self.servizi.corsiTurni.salvaLezione(Lezione(corso, datetime.now() + timedelta(days=5)))
         pren = self.servizi.prenotazioni.prenotaLezione(cliente.getId(), lez.getId())
         with self.assertRaises(ValueError) as ctx_corso:
             self.servizi.corsiTurni.eliminaCorso(corso.getId())
@@ -503,6 +511,90 @@ class TestIntegrazioneSQLite(unittest.TestCase):
 
         # Un pagamento non collegato ad alcun abbonamento resta consentito.
         self.servizi.pagamenti.registraPagamento(dati(StatoPagamento.COMPLETATO, con_abb=False))
+
+    # Verifica blocco prenotazione e disdetta su lezioni gia' iniziate (RF14, RF15).
+    def test_blocco_prenotazione_e_disdetta_lezioni_gia_iniziate_rf14_rf15(self) -> None:
+        cliente, allenatore = self._setup_admin_e_utenti()
+        corso = self.servizi.corsiTurni.salvaCorso(Corso(allenatore, "Spinning", "Cardio", 5), allenatore.getId())
+
+        # Prenotazione su lezione gia' iniziata -> rifiutata.
+        lez_passata = self.servizi.corsiTurni.salvaLezione(Lezione(corso, datetime.now() - timedelta(minutes=10)))
+        with self.assertRaises(ValueError):
+            self.servizi.prenotazioni.prenotaLezione(cliente.getId(), lez_passata.getId())
+
+        # Prenotazione su lezione futura che poi risulta iniziata -> disdetta tardiva rifiutata e posti invariati.
+        lez_futura = self.servizi.corsiTurni.salvaLezione(Lezione(corso, datetime.now() + timedelta(hours=2)))
+        pren = self.servizi.prenotazioni.prenotaLezione(cliente.getId(), lez_futura.getId())
+        lez_aggiornata = self.archivio.trovaLezione(lez_futura.getId())
+        assert lez_aggiornata is not None
+        lez_aggiornata.setDataOra(datetime.now() - timedelta(minutes=5))
+        self.archivio.salvaLezione(lez_aggiornata)
+        with self.assertRaises(ValueError):
+            self.servizi.prenotazioni.disdiciPrenotazione(pren.getId())
+        lez_dopo = self.archivio.trovaLezione(lez_futura.getId())
+        assert lez_dopo is not None
+        self.assertEqual(lez_dopo.getPostiPrenotati(), 1)
+
+    # Verifica filtro esclusivo CERTIFICATO_MEDICO, priorita' al caricamento piu' recente e permessi avvisi personali.
+    def test_certificato_medico_piu_recente_e_permessi_avvisi_personali(self) -> None:
+        cliente1, _ = self._setup_admin_e_utenti()
+        cliente2 = self.servizi.anagrafica.salvaCliente(
+            Cliente("Anna", "Bianchi", "anna@palestra.it", "3338887777")
+        )
+        self.servizi.anagrafica.creaOAggiornaAccount(cliente2.getId(), "anna", "AnnaPass1!")
+        oggi = date.today()
+        annuale = self.servizi.abbonamenti.creaTipologiaAbbonamento("Annuale", 365, 400.0)
+        abb = self.servizi.abbonamenti.attivaAbbonamento(cliente1.getId(), annuale.getId(), oggi - timedelta(days=10))
+
+        # Un documento generico contenente la parola "certificato" non viene trattato come certificato medico.
+        doc_iscr = DocumentoCliente(cliente1, "Certificato di iscrizione", b"%PDF-iscr", oggi + timedelta(days=500))
+        self.servizi.anagrafica.salvaDocumento(cliente1.getId(), doc_iscr)
+        self.assertIsNone(self.archivio.trovaUltimoCertificatoMedico(cliente1.getId()))
+
+        # Vecchio certificato medico con scadenza molto lontana, poi sostituito da uno piu' recente gia' scaduto da 8 gg.
+        cert_errato = DocumentoCliente(
+            cliente1, DocumentoCliente.TIPO_CERTIFICATO_MEDICO, b"%PDF-old", oggi + timedelta(days=700)
+        )
+        cert_errato.setDataCaricamento(oggi - timedelta(days=30))
+        self.servizi.anagrafica.registraCertificato(cliente1.getId(), cert_errato)
+
+        cert_recente_scad = DocumentoCliente(
+            cliente1, DocumentoCliente.TIPO_CERTIFICATO_MEDICO, b"%PDF-new", oggi - timedelta(days=8)
+        )
+        cert_recente_scad.setDataCaricamento(oggi)
+        self.servizi.anagrafica.registraCertificato(cliente1.getId(), cert_recente_scad)
+
+        ultimo = self.archivio.trovaUltimoCertificatoMedico(cliente1.getId())
+        assert ultimo is not None
+        self.assertEqual(ultimo.getDataScadenza(), oggi - timedelta(days=8))
+
+        # La verifica automatica giornaliera funziona anche prima del login (nessun utente in sessione).
+        self.servizi.autenticazione.chiudiSessione()
+        self.servizi.scadenze.verificaScadenze(oggi)
+        abb_check = self.archivio.trovaAbbonamento(abb.getId())
+        assert abb_check is not None
+        self.assertEqual(abb_check.getStato(), StatoAbbonamento.SOSPESO)
+
+        # Senza login non e' possibile consultare gli avvisi personali.
+        with self.assertRaises(PermissionError):
+            self.servizi.scadenze.elencaAvvisiCliente(cliente1.getId())
+
+        # Cliente1 legge i propri avvisi, mentre Cliente2 non puo' consultarli ne' segnarli come letti.
+        self.servizi.autenticazione.autentica("mario", "MarioPass1!")
+        avvisi_c1 = self.servizi.scadenze.elencaAvvisiCliente(cliente1.getId())
+        self.assertGreater(len(avvisi_c1), 0)
+
+        self.servizi.autenticazione.chiudiSessione()
+        self.servizi.autenticazione.autentica("anna", "AnnaPass1!")
+        with self.assertRaises(PermissionError):
+            self.servizi.scadenze.elencaAvvisiCliente(cliente1.getId())
+        with self.assertRaises(PermissionError):
+            self.servizi.scadenze.segnaAvvisoLetto(avvisi_c1[0])
+
+        self.servizi.autenticazione.chiudiSessione()
+        self.servizi.autenticazione.autentica("mario", "MarioPass1!")
+        letto = self.servizi.scadenze.segnaAvvisoLetto(avvisi_c1[0])
+        self.assertTrue(letto.getStatoLettura())
 
 
 if __name__ == "__main__":

@@ -216,22 +216,29 @@ class GestoreAnagrafica(IAnagrafica, IConsultazioneProfili, ICertificati):
         account = Account.creaDaPasswordInChiaro(username=username, password=password)
         return self._archivio.salvaAccount(idUtilizzatore, account)
 
-    # RF2/RF21. Registra il nuovo certificato medico e rimuove l'eventuale sospensione medica.
+    # RF2/RF21. Registra il nuovo certificato medico e allinea la sospensione medica usando l'ultimo certificato caricato.
     def registraCertificato(self, idCliente: int, documento: DocumentoCliente) -> DocumentoCliente:
         self._verifica_admin()
         if not isinstance(idCliente, int) or idCliente <= 0:
             raise ValueError("L'identificativo del cliente deve essere un intero positivo.")
         if not isinstance(documento, DocumentoCliente):
             raise ValueError("E' richiesto un oggetto DocumentoCliente valido.")
+        if documento.getTipo() != DocumentoCliente.TIPO_CERTIFICATO_MEDICO:
+            raise ValueError("Il documento registrato deve essere di tipo CERTIFICATO_MEDICO.")
         if documento.getDataScadenza() is None:
             raise ValueError("Il certificato medico richiede obbligatoriamente una data di scadenza.")
         if self._archivio.trovaCliente(idCliente) is None:
             raise LookupError(f"Cliente con id {idCliente} non trovato.")
 
+        oggi = date.today()
         with self._archivio.transazione():
             salvato = self._archivio.salvaDocumentoCliente(idCliente, documento)
-            if salvato.validoAl(date.today()) and self._scadenzeAbbonamenti is not None:
-                self._scadenzeAbbonamenti.rimuoviSospensioneMedica(idCliente)
+            ultimo = self._archivio.trovaUltimoCertificatoMedico(idCliente)
+            if ultimo is not None and self._scadenzeAbbonamenti is not None:
+                if ultimo.validoAl(oggi):
+                    self._scadenzeAbbonamenti.rimuoviSospensioneMedica(idCliente)
+                else:
+                    self._scadenzeAbbonamenti.aggiornaPerScadenze(idCliente, oggi, ultimo.getDataScadenza())
         return salvato
 
     # RF2. Salva un documento o consenso nell'archivio del cliente.

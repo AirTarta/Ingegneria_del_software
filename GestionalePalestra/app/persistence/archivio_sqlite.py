@@ -554,7 +554,7 @@ class ArchivioSQLite(IArchivio):
         ).fetchall()
         return [self._row_to_documento(r, cliente) for r in rows]
 
-    # Recupera l'ultimo certificato medico dando priorita' ai documenti con data di scadenza valorizzata.
+    # Recupera il certificato medico (CERTIFICATO_MEDICO) caricato piu' di recente con data di scadenza valorizzata.
     def trovaUltimoCertificatoMedico(self, idCliente: int) -> Optional[DocumentoCliente]:
         cliente = self.trovaCliente(idCliente)
         if cliente is None:
@@ -562,11 +562,13 @@ class ArchivioSQLite(IArchivio):
         row = self._conn.execute(
             """
             SELECT * FROM DocumentoCliente
-            WHERE idCliente = ? AND LOWER(tipo) LIKE '%certificato%'
-            ORDER BY (dataScadenza IS NULL) ASC, dataScadenza DESC, id DESC
+            WHERE idCliente = ?
+              AND UPPER(REPLACE(TRIM(tipo), ' ', '_')) = ?
+              AND dataScadenza IS NOT NULL
+            ORDER BY dataCaricamento DESC, id DESC
             LIMIT 1
             """,
-            (idCliente,),
+            (idCliente, DocumentoCliente.TIPO_CERTIFICATO_MEDICO),
         ).fetchone()
         if row is None:
             return None
@@ -1183,6 +1185,11 @@ class ArchivioSQLite(IArchivio):
                     ),
                 )
         return avviso
+
+    # Carica un singolo avviso per identificativo.
+    def trovaAvviso(self, idAvviso: int) -> Optional[Avviso]:
+        row = self._conn.execute("SELECT * FROM Avviso WHERE id = ?", (idAvviso,)).fetchone()
+        return self._row_to_avviso(row) if row else None
 
     # Restituisce gli avvisi destinati al cliente in ordine cronologico inverso.
     def elencaAvvisiCliente(self, idCliente: int) -> list[Avviso]:
