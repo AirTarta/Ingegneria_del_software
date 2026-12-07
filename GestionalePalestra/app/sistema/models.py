@@ -8,7 +8,7 @@ from enum import Enum
 from app.utente.models import Cliente
 
 
-# Tipologie di notifiche/avvisi destinati ai clienti (RF22).
+# Tipologie di notifiche/avvisi destinati ai clienti.
 class TipoAvviso(str, Enum):
 
     GENERICO = "GENERICO"
@@ -16,7 +16,7 @@ class TipoAvviso(str, Enum):
     SCADENZA = "SCADENZA"
 
 
-# Esiti di esecuzione di una copia di backup (RF23).
+# Esiti di esecuzione di una copia di backup.
 class Esito(str, Enum):
 
     COMPLETATO = "COMPLETATO"
@@ -27,7 +27,7 @@ class Esito(str, Enum):
 esito = Esito
 
 
-# Notifica generata dal sistema o dallo staff per informare un Cliente (RF22).
+# Notifica generata dal sistema o dallo staff per informare un Cliente.
 class Avviso:
 
     # Inizializza l'avviso associato a un Cliente con data odierna e stato non letto.
@@ -111,7 +111,7 @@ class Avviso:
         self._tipo = tipo
 
 
-# Metadati ed esito di una copia di sicurezza del database SQLite e degli allegati (RF23).
+# Metadati ed esito di una copia di sicurezza del database SQLite e degli allegati.
 class CopiaBackup:
 
     # Inizializza i metadati della copia di backup validando nome file, data/ora, dimensione ed esito.

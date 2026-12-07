@@ -38,7 +38,7 @@ from app.utente.models import (
 )
 
 
-# Implementazione locale su SQLite dell'interfaccia IArchivio (RNF2, schema Cap. 5.5).
+# Implementazione locale su SQLite dell'interfaccia IArchivio (schema Cap. 5.5).
 class ArchivioSQLite(IArchivio):
 
     # Apre il database SQLite sul percorso indicato e inizializza lo schema relazionale se assente.
@@ -210,7 +210,7 @@ class ArchivioSQLite(IArchivio):
     # --- Transazioni ---
 
     @contextmanager
-    # Gestore di contesto per transazioni atomiche annidabili con rollback automatico su errore (RNF2).
+    # Gestore di contesto per transazioni atomiche annidabili con rollback automatico su errore.
     def transazione(self) -> Iterator[None]:
         esterna = self._tx_depth == 0
         if esterna:
@@ -334,7 +334,7 @@ class ArchivioSQLite(IArchivio):
 
     # --- PACKAGE UTENTE ---
 
-    # Restituisce il numero totale di account registrati per rilevare il primo avvio (UC1).
+    # Restituisce il numero totale di account registrati per rilevare il primo avvio.
     def contaAccount(self) -> int:
         row = self._conn.execute("SELECT COUNT(*) AS cnt FROM Account").fetchone()
         return int(row["cnt"]) if row else 0
@@ -364,7 +364,7 @@ class ArchivioSQLite(IArchivio):
             return None
         return self._row_to_utilizzatore(row)
 
-    # Inserisce o aggiorna un utilizzatore gestendo in italiano i vincoli di unicita' email (RNF5).
+    # Inserisce o aggiorna un utilizzatore gestendo in italiano i vincoli di unicita' email.
     def salvaUtilizzatore(self, utilizzatore: Utilizzatore) -> Utilizzatore:
         qualifica = utilizzatore.getQualifica() if isinstance(utilizzatore, Allenatore) else None
         foto = utilizzatore.getPercorsoFotografia() if isinstance(utilizzatore, Cliente) else ""
@@ -417,7 +417,7 @@ class ArchivioSQLite(IArchivio):
             raise ValueError("L'indirizzo email inserito e' gia' associato a un altro utilizzatore.") from exc
         return utilizzatore
 
-    # Salva o aggiorna l'account di un utilizzatore traducendo eventuali violazioni SQLite in italiano (RNF5).
+    # Salva o aggiorna l'account di un utilizzatore traducendo eventuali violazioni SQLite in italiano.
     def salvaAccount(self, idUtilizzatore: int, account: Account) -> Account:
         try:
             with self.transazione():
@@ -479,7 +479,7 @@ class ArchivioSQLite(IArchivio):
         ).fetchall()
         return [u for r in rows if isinstance((u := self._row_to_utilizzatore(r)), Allenatore)]
 
-    # Elimina un utilizzatore liberando prima i posti delle sue prenotazioni confermate e traducendo eventuali errori FK (RNF5).
+    # Elimina un utilizzatore liberando prima i posti delle sue prenotazioni confermate e traducendo eventuali errori FK.
     def eliminaUtilizzatore(self, idUtilizzatore: int) -> bool:
         try:
             with self.transazione():
@@ -607,7 +607,7 @@ class ArchivioSQLite(IArchivio):
         rows = self._conn.execute("SELECT * FROM TipologiaAbbonamento ORDER BY nomeTipologia").fetchall()
         return [self._row_to_tipologia(r) for r in rows]
 
-    # Elimina una tipologia di abbonamento traducendo il vincolo FK in un messaggio chiaro in italiano (RNF5).
+    # Elimina una tipologia di abbonamento traducendo il vincolo FK in un messaggio chiaro in italiano.
     def eliminaTipologiaAbbonamento(self, idTipologia: int) -> bool:
         try:
             with self.transazione():
@@ -864,7 +864,7 @@ class ArchivioSQLite(IArchivio):
         rows = self._conn.execute("SELECT * FROM Corso ORDER BY nomeCorso").fetchall()
         return [self._row_to_corso(r) for r in rows]
 
-    # Elimina un corso verificando che non esistano lezioni con prenotazioni confermate (RNF5).
+    # Elimina un corso verificando che non esistano lezioni con prenotazioni confermate.
     def eliminaCorso(self, idCorso: int) -> bool:
         with self.transazione():
             occupata = self._conn.execute(
@@ -934,7 +934,7 @@ class ArchivioSQLite(IArchivio):
         pren.setStato(StatoPrenotazione(row["stato"]))
         return pren
 
-    # Salva una prenotazione traducendo eventuali violazioni dell'indice unico in italiano (RNF5).
+    # Salva una prenotazione traducendo eventuali violazioni dell'indice unico in italiano.
     def salvaPrenotazione(self, prenotazione: Prenotazione) -> Prenotazione:
         try:
             with self.transazione():
@@ -1199,7 +1199,7 @@ class ArchivioSQLite(IArchivio):
         ).fetchall()
         return [self._row_to_avviso(r) for r in rows]
 
-    # Verifica se e' gia' stato registrato un avviso equivalente fino alla data indicata per evitare duplicazioni giornaliere (RF22).
+    # Verifica se e' gia' stato registrato un avviso equivalente fino alla data indicata per evitare duplicazioni giornaliere.
     def esisteAvvisoSimile(
         self,
         idCliente: int,
@@ -1301,7 +1301,7 @@ class ArchivioSQLite(IArchivio):
             risultato.append(c)
         return risultato
 
-    # Esegue una copia coerente del database e registra la CopiaBackup sia nel DB live sia nello snapshot (RF23).
+    # Esegue una copia coerente del database e registra la CopiaBackup sia nel DB live sia nello snapshot.
     def eseguiBackupDatabase(self, percorsoFileDestinazione: str) -> CopiaBackup:
         dest = os.path.abspath(percorsoFileDestinazione)
         os.makedirs(os.path.dirname(dest), exist_ok=True)

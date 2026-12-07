@@ -38,7 +38,7 @@ def _aggiungi_mesi(data_base: date, mesi: int) -> date:
     return date(anno, mese, min(data_base.day, ultimo_giorno))
 
 
-# Gestisce il catalogo tipologie, le sottoscrizioni, le proroghe e le sospensioni (RF5, RF9, RF10, RF11, RF21).
+# Gestisce il catalogo tipologie, le sottoscrizioni, le proroghe e le sospensioni.
 class GestoreAbbonamenti(IAbbonamenti, IScadenzeAbbonamenti):
 
     # Inizializza il gestore associando il riferimento obbligatorio all'archivio e l'autenticazione opzionale.
@@ -61,9 +61,9 @@ class GestoreAbbonamenti(IAbbonamenti, IScadenzeAbbonamenti):
         if self._autenticazione is not None:
             self._autenticazione.verificaRuolo(RuoloUtente.AMMINISTRATORE)
 
-    # --- CRUD TipologiaAbbonamento (RF5) ---
+    # --- CRUD TipologiaAbbonamento ---
 
-    # Crea una nuova tipologia di abbonamento nel catalogo (RF5, UC5).
+    # Crea una nuova tipologia di abbonamento nel catalogo.
     def creaTipologiaAbbonamento(
         self,
         nomeTipologia: str,
@@ -78,7 +78,7 @@ class GestoreAbbonamenti(IAbbonamenti, IScadenzeAbbonamenti):
         )
         return self._archivio.salvaTipologiaAbbonamento(tipologia)
 
-    # Aggiorna nome, durata e prezzo di una tipologia di abbonamento esistente (RF5).
+    # Aggiorna nome, durata e prezzo di una tipologia di abbonamento esistente.
     def modificaTipologiaAbbonamento(
         self,
         idTipologia: int,
@@ -97,7 +97,7 @@ class GestoreAbbonamenti(IAbbonamenti, IScadenzeAbbonamenti):
         esistente.setPrezzo(prezzo)
         return self._archivio.salvaTipologiaAbbonamento(esistente)
 
-    # Elimina una tipologia di abbonamento se non e' riferita da sottoscrizioni (RF5).
+    # Elimina una tipologia di abbonamento se non e' riferita da sottoscrizioni.
     def eliminaTipologiaAbbonamento(self, idTipologia: int) -> bool:
         self._verifica_admin()
         if not isinstance(idTipologia, int) or idTipologia <= 0:
@@ -118,9 +118,9 @@ class GestoreAbbonamenti(IAbbonamenti, IScadenzeAbbonamenti):
             self._autenticazione.verificaRuolo()
         return self._archivio.elencaTipologieAbbonamento()
 
-    # --- Attivazione, rinnovo, modifica e consultazione Abbonamento (RF9, RF10, RF11) ---
+    # --- Attivazione, rinnovo, modifica e consultazione Abbonamento ---
 
-    # Attiva un nuovo abbonamento per un cliente calcolandone la data di scadenza (RF10).
+    # Attiva un nuovo abbonamento per un cliente calcolandone la data di scadenza.
     def attivaAbbonamento(self, idCliente: int, idTipologia: int, dataInizio: date) -> Abbonamento:
         self._verifica_admin()
         if not isinstance(idCliente, int) or idCliente <= 0:
@@ -140,7 +140,7 @@ class GestoreAbbonamenti(IAbbonamenti, IScadenzeAbbonamenti):
         abbonamento = Abbonamento(cliente=cliente, tipologia=tipologia, dataInizio=dataInizio)
         return self._archivio.salvaAbbonamento(abbonamento)
 
-    # Rinnova un abbonamento: se attivo e non scaduto estende la scadenza, altrimenti riattiva da oggi (RF10).
+    # Rinnova un abbonamento: se attivo e non scaduto estende la scadenza, altrimenti riattiva da oggi.
     def rinnovaAbbonamento(self, idAbbonamento: int, idTipologia: int) -> Abbonamento:
         self._verifica_admin()
         if not isinstance(idAbbonamento, int) or idAbbonamento <= 0:
@@ -175,7 +175,7 @@ class GestoreAbbonamenti(IAbbonamenti, IScadenzeAbbonamenti):
                     abb.setDataInizio(oggi)
             return self._archivio.salvaAbbonamento(abb)
 
-    # Estende la scadenza di un abbonamento attivo del numero di mesi indicato (RF10).
+    # Estende la scadenza di un abbonamento attivo del numero di mesi indicato.
     def prorogaAbbonamento(self, idAbbonamento: int, mesi: int) -> Abbonamento:
         self._verifica_admin()
         if not isinstance(idAbbonamento, int) or idAbbonamento <= 0:
@@ -193,7 +193,7 @@ class GestoreAbbonamenti(IAbbonamenti, IScadenzeAbbonamenti):
         abb.prorogaScadenza(nuova_scadenza)
         return self._archivio.salvaAbbonamento(abb)
 
-    # Cambia la tipologia di un abbonamento attivo ricalcolandone la scadenza (RF10).
+    # Cambia la tipologia di un abbonamento attivo ricalcolandone la scadenza.
     def cambiaTipologiaAbbonamento(self, idAbbonamento: int, idNuovaTipologia: int) -> Abbonamento:
         self._verifica_admin()
         if not isinstance(idAbbonamento, int) or idAbbonamento <= 0:
@@ -215,7 +215,7 @@ class GestoreAbbonamenti(IAbbonamenti, IScadenzeAbbonamenti):
         abb.prorogaScadenza(nuova_scadenza)
         return self._archivio.salvaAbbonamento(abb)
 
-    # Porta un abbonamento nello stato ANNULLATO (RF10).
+    # Porta un abbonamento nello stato ANNULLATO.
     def annullaAbbonamento(self, idAbbonamento: int) -> Abbonamento:
         self._verifica_admin()
         if not isinstance(idAbbonamento, int) or idAbbonamento <= 0:
@@ -226,7 +226,7 @@ class GestoreAbbonamenti(IAbbonamenti, IScadenzeAbbonamenti):
         abb.aggiornaStato(StatoAbbonamento.ANNULLATO)
         return self._archivio.salvaAbbonamento(abb)
 
-    # Recupera un singolo abbonamento verificando che il cliente acceda solo ai propri (RF11).
+    # Recupera un singolo abbonamento verificando che il cliente acceda solo ai propri.
     def consultaAbbonamento(self, idAbbonamento: int) -> Optional[Abbonamento]:
         if not isinstance(idAbbonamento, int) or idAbbonamento <= 0:
             raise ValueError("L'identificativo dell'abbonamento deve essere un intero positivo.")
@@ -237,7 +237,7 @@ class GestoreAbbonamenti(IAbbonamenti, IScadenzeAbbonamenti):
                 raise PermissionError("Non puoi consultare l'abbonamento di un altro cliente.")
         return abb
 
-    # Elenca tutti gli abbonamenti sottoscritti da un cliente (RF10, RF11).
+    # Elenca tutti gli abbonamenti sottoscritti da un cliente.
     def cercaAbbonamenti(self, idCliente: int) -> list[Abbonamento]:
         if self._autenticazione is not None:
             u = self._autenticazione.verificaRuolo(RuoloUtente.AMMINISTRATORE, RuoloUtente.CLIENTE)
@@ -247,7 +247,7 @@ class GestoreAbbonamenti(IAbbonamenti, IScadenzeAbbonamenti):
             raise ValueError("L'identificativo del cliente deve essere un intero positivo.")
         return self._archivio.elencaAbbonamentiCliente(idCliente)
 
-    # --- Sospensioni manuali e automatiche (RF9, RF21) ---
+    # --- Sospensioni manuali e automatiche ---
 
     # Verifica che l'abbonamento sia attivo, il periodo ricada nella sua validita' e non si sovrapponga ad altre sospensioni.
     def valutaIdoneitaEPeriodo(self, idAbbonamento: int, inizio: date, fine: date) -> bool:
@@ -266,7 +266,7 @@ class GestoreAbbonamenti(IAbbonamenti, IScadenzeAbbonamenti):
                     return False
         return True
 
-    # Sospende temporaneamente un abbonamento attivo e ne posticipa la scadenza dei giorni di sospensione (RF9).
+    # Sospende temporaneamente un abbonamento attivo e ne posticipa la scadenza dei giorni di sospensione.
     def sospendi(self, idAbbonamento: int, inizio: date, fine: date, causale: str) -> Sospensione:
         self._verifica_admin()
         if not isinstance(idAbbonamento, int) or idAbbonamento <= 0:
@@ -301,7 +301,7 @@ class GestoreAbbonamenti(IAbbonamenti, IScadenzeAbbonamenti):
             self._archivio.salvaAbbonamento(abb)
             return self._archivio.salvaSospensione(sospensione)
 
-    # RF21. Riattiva le sospensioni manuali concluse, segna gli abbonamenti scaduti e sospende per certificato scaduto da >= 7 gg.
+    # . Riattiva le sospensioni manuali concluse, segna gli abbonamenti scaduti e sospende per certificato scaduto da >= 7 gg.
     def aggiornaPerScadenze(
         self,
         idCliente: int,
@@ -384,7 +384,7 @@ class GestoreAbbonamenti(IAbbonamenti, IScadenzeAbbonamenti):
                     self._archivio.salvaAbbonamento(abb)
                     self._archivio.salvaSospensione(sosp)
 
-    # RF21. Rimuove la sospensione per certificato scaduto e riattiva l'abbonamento se non restano sospensioni manuali in corso.
+    # . Rimuove la sospensione per certificato scaduto e riattiva l'abbonamento se non restano sospensioni manuali in corso.
     def rimuoviSospensioneMedica(self, idCliente: int) -> None:
         if not isinstance(idCliente, int) or idCliente <= 0:
             raise ValueError("L'identificativo del cliente deve essere un intero positivo.")
@@ -416,7 +416,7 @@ class GestoreAbbonamenti(IAbbonamenti, IScadenzeAbbonamenti):
                     self._archivio.salvaAbbonamento(abb)
 
 
-# Gestisce la validazione e registrazione dei pagamenti, lo storico e le ricevute (RF8, RF12, RF19).
+# Gestisce la validazione e registrazione dei pagamenti, lo storico e le ricevute.
 class GestorePagamenti(IPagamenti, IConsultazioneIncassi):
 
     # Inizializza il gestore pagamenti con archivio, consultazione profili e autenticazione.
@@ -440,7 +440,7 @@ class GestorePagamenti(IPagamenti, IConsultazioneIncassi):
     def setAutenticazione(self, autenticazione: GestoreAutenticazione) -> None:
         self._autenticazione = autenticazione
 
-    # Controlla completezza e validita' di cliente, importo, metodo, causale e data (RF12).
+    # Controlla completezza e validita' di cliente, importo, metodo, causale e data.
     def validaDatiPagamento(self, dati: Mapping[str, Any]) -> bool:
         if not isinstance(dati, Mapping):
             return False
@@ -471,7 +471,7 @@ class GestorePagamenti(IPagamenti, IConsultazioneIncassi):
                 return True
         return False
 
-    # Valida e registra un pagamento in archivio (accessibile a cliente per se stesso e amministratore, RF12).
+    # Valida e registra un pagamento in archivio (accessibile a cliente per se stesso e amministrator).
     def registraPagamento(self, dati: Mapping[str, Any]) -> Pagamento:
         if not self.validaDatiPagamento(dati):
             raise ValueError("Dati di pagamento incompleti o importo non valido.")
@@ -517,7 +517,7 @@ class GestorePagamenti(IPagamenti, IConsultazioneIncassi):
         )
         return self._archivio.salvaPagamento(pagamento)
 
-    # Restituisce lo storico cronologico dei pagamenti di un cliente o dell'intera palestra (RF19).
+    # Restituisce lo storico cronologico dei pagamenti di un cliente o dell'intera palestra.
     def storicoCronologico(self, idCliente: int) -> list[Pagamento]:
         if not isinstance(idCliente, int) or isinstance(idCliente, bool) or idCliente < 0:
             raise ValueError("L'identificativo del cliente non e' valido.")
@@ -530,7 +530,7 @@ class GestorePagamenti(IPagamenti, IConsultazioneIncassi):
                     raise PermissionError("Non puoi consultare lo storico pagamenti di un altro cliente.")
         return self._archivio.elencaPagamenti(None if idCliente == 0 else idCliente)
 
-    # Fornisce al package Sistema i pagamenti completati nel periodo per i report (RF20).
+    # Fornisce al package Sistema i pagamenti completati nel periodo per i report.
     def consultaIncassiCompletati(self, inizio: date, fine: date) -> list[Pagamento]:
         if self._autenticazione is not None:
             self._autenticazione.verificaRuolo(RuoloUtente.AMMINISTRATORE)
@@ -538,7 +538,7 @@ class GestorePagamenti(IPagamenti, IConsultazioneIncassi):
             raise ValueError("Intervallo di date per la consultazione incassi non valido.")
         return self._archivio.elencaPagamentiCompletatiNelPeriodo(inizio, fine)
 
-    # Compone dinamicamente la ricevuta PDF di un pagamento completato (RF8, UC8).
+    # Compone dinamicamente la ricevuta PDF di un pagamento completato.
     def componiRicevuta(self, idPagamento: int) -> PDF:
         if not isinstance(idPagamento, int) or idPagamento <= 0:
             raise ValueError("L'identificativo del pagamento deve essere un intero positivo.")

@@ -41,7 +41,7 @@ class IArchivio(ABC):
     def transazione(self) -> ContextManager[None]:
         pass
 
-    # --- INIZIO PACKAGE UTENTE: Utilizzatori, Account e Documenti (RF1-RF4, RF21) ---
+    # --- INIZIO PACKAGE UTENTE: Utilizzatori, Account e Documenti ---
 
     # Restituisce il numero totale di account registrati (0 indica il primo avvio del sistema).
     @abstractmethod
@@ -108,7 +108,7 @@ class IArchivio(ABC):
     def trovaUltimoCertificatoMedico(self, idCliente: int) -> Optional[DocumentoCliente]:
         pass
 
-    # --- INIZIO PACKAGE AMMINISTRAZIONE: Tipologie, Abbonamenti, Sospensioni e Pagamenti (RF5, RF8-RF12, RF19) ---
+    # --- INIZIO PACKAGE AMMINISTRAZIONE: Tipologie, Abbonamenti, Sospensioni e Pagamenti ---
 
     # Inserisce o aggiorna una TipologiaAbbonamento nel catalogo.
     @abstractmethod
@@ -180,7 +180,7 @@ class IArchivio(ABC):
     def elencaPagamentiCompletatiNelPeriodo(self, inizio: date, fine: date) -> list[Pagamento]:
         pass
 
-    # --- INIZIO PACKAGE ATTIVITA': Corsi, Lezioni, Prenotazioni, Turni e Schede (RF6, RF7, RF13-RF18) ---
+    # --- INIZIO PACKAGE ATTIVITA': Corsi, Lezioni, Prenotazioni, Turni e Schede ---
 
     # Inserisce o aggiorna un Corso nel catalogo.
     @abstractmethod
@@ -272,7 +272,7 @@ class IArchivio(ABC):
     def trovaSchedaCliente(self, idCliente: int) -> Optional[SchedaAllenamento]:
         pass
 
-    # --- INIZIO PACKAGE SISTEMA: Avvisi, ConfigurazioneBackup e Copie di Backup (RF21-RF23) ---
+    # --- INIZIO PACKAGE SISTEMA: Avvisi, ConfigurazioneBackup e Copie di Backup ---
 
     # Salva un nuovo Avviso destinato a un cliente o aggiorna il suo stato di lettura.
     @abstractmethod

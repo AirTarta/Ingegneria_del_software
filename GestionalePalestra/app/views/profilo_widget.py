@@ -1,4 +1,4 @@
-# Widget per la visualizzazione del profilo utilizzatore e dei documenti collegati (RF4, UC4).
+# Widget per la visualizzazione del profilo utilizzatore e dei documenti collegati.
 
 from __future__ import annotations
 
@@ -37,7 +37,7 @@ def _estensione_da_contenuto(dati: bytes) -> str:
     return ".bin"
 
 
-# Widget riutilizzabile nelle finestre di tutti i ruoli per consultare il proprio profilo (RF4).
+# Widget riutilizzabile nelle finestre di tutti i ruoli per consultare il proprio profilo.
 class ProfiloWidget(QWidget):
     # Inizializza il widget profilo caricando i dati anagrafici e l'eventuale foto profilo.
     def __init__(self, servizi: ContenitoreServizi, parent: Optional[QWidget] = None) -> None:

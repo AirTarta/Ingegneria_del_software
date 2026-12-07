@@ -25,10 +25,10 @@ if TYPE_CHECKING:
     from app.utente.services import GestoreAutenticazione
 
 
-# Gestisce la pianificazione automatica giornaliera, l'esecuzione e il ripristino dei backup (RF23).
+# Gestisce la pianificazione automatica giornaliera, l'esecuzione e il ripristino dei backup.
 class GestoreBackup(IBackup):
 
-    # Inizializza la configurazione backup caricandola dall'archivio se gia' persistita (RF23).
+    # Inizializza la configurazione backup caricandola dall'archivio se gia' persistita.
     def __init__(
         self,
         percorsoDestinazione: str,
@@ -67,7 +67,7 @@ class GestoreBackup(IBackup):
         if self._autenticazione is not None:
             self._autenticazione.verificaRuolo(RuoloUtente.AMMINISTRATORE)
 
-    # RF23: aggiorna l'orario del backup giornaliero (mantiene il precedente se la validazione fallisce).
+    # aggiorna l'orario del backup giornaliero (mantiene il precedente se la validazione fallisce).
     def configuraOrario(self, orario: time) -> None:
         self._verifica_admin()
         self.setOrarioPianificato(orario)
@@ -78,7 +78,7 @@ class GestoreBackup(IBackup):
                 self._automatico,
             )
 
-    # RF23: esegue una copia coerente di palestra.sqlite (tramite SQLite Backup API).
+    # esegue una copia coerente di palestra.sqlite (tramite SQLite Backup API).
     def eseguiBackupPianificato(self, adesso: datetime) -> CopiaBackup:
         if not isinstance(adesso, datetime):
             raise ValueError("Il timestamp corrente deve essere un oggetto datetime valido.")
@@ -103,7 +103,7 @@ class GestoreBackup(IBackup):
             self._archivio.salvaCopiaBackup(copia_fallita)
             raise
 
-    # RF23: esegue il backup automatico giornaliero una sola volta al giorno, indipendentemente dal ruolo autenticato.
+    # esegue il backup automatico giornaliero una sola volta al giorno, indipendentemente dal ruolo autenticato.
     def eseguiBackupSeDovuto(self, adesso: datetime) -> Optional[CopiaBackup]:
         if not isinstance(adesso, datetime):
             raise ValueError("Il timestamp corrente deve essere un oggetto datetime valido.")
@@ -119,7 +119,7 @@ class GestoreBackup(IBackup):
             return None
         return self.eseguiBackupPianificato(adesso)
 
-    # RF23: verifica la copia selezionata, esegue il ripristino e riallinea la configurazione in memoria.
+    # verifica la copia selezionata, esegue il ripristino e riallinea la configurazione in memoria.
     def ripristinaCopia(self, copia: CopiaBackup) -> None:
         self._verifica_admin()
         if not isinstance(copia, CopiaBackup):
@@ -137,7 +137,7 @@ class GestoreBackup(IBackup):
             self._orarioPianificato = cfg["orarioPianificato"]
             self._automatico = bool(cfg["automatico"])
 
-    # Restituisce lo storico delle copie di backup registrate nel database (RF23).
+    # Restituisce lo storico delle copie di backup registrate nel database.
     def elencaCopie(self) -> list[CopiaBackup]:
         self._verifica_admin()
         if self._archivio is None:
@@ -175,7 +175,7 @@ class GestoreBackup(IBackup):
         self._percorsoDestinazione = percorsoDestinazione.strip()
 
 
-# Esegue la verifica quotidiana delle scadenze e la generazione degli avvisi automatici (RF21, RF22).
+# Esegue la verifica quotidiana delle scadenze e la generazione degli avvisi automatici.
 class GestoreScadenze:
 
     PREAVVISO_CERTIFICATO_GIORNI = 14
@@ -209,7 +209,7 @@ class GestoreScadenze:
         self._certificati = certificati
         self._scadenzeAbbonamenti = scadenzeAbbonamenti
 
-    # RF21: scansiona clienti, abbonamenti e certificati aggiornando stati e sospensioni mediche.
+    # scansiona clienti, abbonamenti e certificati aggiornando stati e sospensioni mediche.
     def verificaScadenze(self, oggi: date) -> None:
         if not isinstance(oggi, date):
             raise ValueError("La data di riferimento per la verifica scadenze non e' valida.")
@@ -221,7 +221,7 @@ class GestoreScadenze:
                 self._scadenzeAbbonamenti.aggiornaPerScadenze(id_cliente, oggi, scadenza_cert)
             self.generaAvvisi(id_cliente, oggi)
 
-    # RF22: genera senza duplicazioni gli avvisi dovuti per il cliente (es. -14 giorni o scaduto).
+    # genera senza duplicazioni gli avvisi dovuti per il cliente (es. -14 giorni o scaduto).
     def generaAvvisi(self, idCliente: int, oggi: date) -> int:
         if not isinstance(idCliente, int) or idCliente <= 0:
             raise ValueError("L'identificativo del cliente deve essere un intero positivo.")
@@ -243,7 +243,7 @@ class GestoreScadenze:
                 self._archivio.salvaAvviso(avv)
                 creati += 1
 
-        # 1) Avvisi certificato medico: 14 giorni prima della scadenza e al rilevamento della scadenza (RF22).
+        # 1) Avvisi certificato medico: 14 giorni prima della scadenza e al rilevamento della scadenza.
         cert = self._archivio.trovaUltimoCertificatoMedico(idCliente)
         scad_cert = cert.getDataScadenza() if cert is not None else None
         if scad_cert is not None:
@@ -262,7 +262,7 @@ class GestoreScadenze:
                     f"Il tuo certificato medico e' scaduto il {scad_cert_str}. Si prega di consegnare il rinnovo.",
                 )
 
-        # 2) Avvisi abbonamenti in scadenza (entro 7 giorni) o scaduti (RF22).
+        # 2) Avvisi abbonamenti in scadenza (entro 7 giorni) o scaduti.
         for abb in self._archivio.elencaAbbonamentiCliente(idCliente):
             scad_abb_str = abb.getDataScadenza().strftime('%d/%m/%Y')
             nome_tip = abb.getTipologia().getNomeTipologia()
@@ -281,7 +281,7 @@ class GestoreScadenze:
                     f"Il tuo abbonamento {nome_tip} e' scaduto il {scad_abb_str}.",
                 )
 
-        # 3) Promemoria lezioni prenotate confermate previste oggi o domani (RF22, UC22).
+        # 3) Promemoria lezioni prenotate confermate previste oggi o domani.
         for pren in self._archivio.elencaPrenotazioniCliente(idCliente):
             if pren.getStato() != StatoPrenotazione.CONFERMATA:
                 continue
@@ -296,7 +296,7 @@ class GestoreScadenze:
                     f"Ricorda la tua prenotazione per il corso {nome_corso} del {data_ora_str}.",
                 )
 
-        # 4) Solleciti di pagamento per transazioni in attesa o fallite (RF22, UC22).
+        # 4) Solleciti di pagamento per transazioni in attesa o fallite.
         for pag in self._archivio.elencaPagamenti(idCliente):
             if pag.getEsito() in (StatoPagamento.IN_ATTESA, StatoPagamento.FALLITO):
                 data_pag_str = pag.getDataPagamento().strftime('%d/%m/%Y')
@@ -308,7 +308,7 @@ class GestoreScadenze:
 
         return creati
 
-    # Restituisce gli avvisi destinati al cliente in sessione in ordine cronologico inverso (RF1, RF22).
+    # Restituisce gli avvisi destinati al cliente in sessione in ordine cronologico inverso.
     def elencaAvvisiCliente(self, idCliente: int) -> list[Avviso]:
         if not isinstance(idCliente, int) or isinstance(idCliente, bool) or idCliente <= 0:
             raise ValueError("L'identificativo del cliente deve essere un intero positivo.")
@@ -318,7 +318,7 @@ class GestoreScadenze:
                 raise PermissionError("Non puoi consultare gli avvisi destinati a un altro cliente.")
         return self._archivio.elencaAvvisiCliente(idCliente)
 
-    # Marca un avviso salvato come letto verificando che appartenga al cliente autenticato (RF1, RF22).
+    # Marca un avviso salvato come letto verificando che appartenga al cliente autenticato.
     def segnaAvvisoLetto(self, avviso: Avviso) -> Avviso:
         if not isinstance(avviso, Avviso) or avviso.getId() <= 0:
             raise ValueError("E' richiesto un avviso salvato valido.")
@@ -334,7 +334,7 @@ class GestoreScadenze:
         return self._archivio.salvaAvviso(salvato)
 
 
-# Aggrega i dati operativi e contabili per i report mensili e l'occupazione dei corsi (RF20).
+# Aggrega i dati operativi e contabili per i report mensili e l'occupazione dei corsi.
 class GestoreStatistiche(IStatistiche):
 
     # Inizializza il gestore statistiche con le porte di consultazione incassi e occupazione.
@@ -368,7 +368,7 @@ class GestoreStatistiche(IStatistiche):
         if self._autenticazione is not None:
             self._autenticazione.verificaRuolo(RuoloUtente.AMMINISTRATORE)
 
-    # Calcola il totale degli incassi confermati nel mese e anno indicati (RF20, UC20).
+    # Calcola il totale degli incassi confermati nel mese e anno indicati.
     def reportIncassiMensili(self, anno: int, mese: int) -> Decimal:
         self._verifica_admin()
         if not isinstance(anno, int) or isinstance(anno, bool) or anno < 2000 or anno > 9999:
@@ -390,7 +390,7 @@ class GestoreStatistiche(IStatistiche):
                 totale += Decimal(f"{pag.getImporto():.2f}")
         return totale
 
-    # Calcola lezioni totali, posti e tasso medio di occupazione nell'intervallo richiesto (RF20, UC20).
+    # Calcola lezioni totali, posti e tasso medio di occupazione nell'intervallo richiesto.
     def statisticheOccupazione(self, inizio: date, fine: date) -> Mapping[str, Any]:
         self._verifica_admin()
         if not isinstance(inizio, date) or not isinstance(fine, date) or fine < inizio:

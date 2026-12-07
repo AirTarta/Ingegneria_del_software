@@ -1,4 +1,4 @@
-# Finestra principale per il ruolo Allenatore caricata da allenatore_window.ui (RF4, RF13, RF16, RF18).
+# Finestra principale per il ruolo Allenatore caricata da allenatore_window.ui.
 
 from __future__ import annotations
 
@@ -167,7 +167,7 @@ class AllenatoreWindow(QMainWindow):
         self._servizi.autenticazione.chiudiSessione()
         self._on_logout()
 
-    # --- Pagina 1: I miei turni (RF18) ---
+    # --- Pagina 1: I miei turni ---
 
     # Monta l'intestazione e la tabella turni dentro pageTurni del file .ui.
     def _popola_pagina_turni(self) -> None:
@@ -222,7 +222,7 @@ class AllenatoreWindow(QMainWindow):
             self.lblCapTurnoOggi.setText("IL TUO TURNO DI OGGI")
             self.lblDettaglioTurnoOggi.setText("Nessun turno settimanale assegnato")
 
-    # --- Pagina 2: Calendario corsi (RF13) ---
+    # --- Pagina 2: Calendario corsi ---
 
     # Monta il filtro date e la tabella calendario corsi dentro pageCalendario del file .ui.
     def _popola_pagina_calendario(self) -> None:
@@ -288,7 +288,7 @@ class AllenatoreWindow(QMainWindow):
             self._tab_lezioni.setItem(idx, 2, QTableWidgetItem(lez.getDataOra().strftime("%d/%m/%Y %H:%M")))
             self._tab_lezioni.setItem(idx, 3, QTableWidgetItem(disp))
 
-    # --- Pagina 3: Schede di allenamento (RF16, da allenatore_window.ui) ---
+    # --- Pagina 3: Schede di allenamento (da allenatore_window.ui) ---
 
     # Ricarica l'elenco clienti e aggiorna la lista filtrabile a sinistra.
     def _aggiorna_lista_clienti(self) -> None:
@@ -377,7 +377,7 @@ class AllenatoreWindow(QMainWindow):
         self.lblStatoModifiche.setText("Modifiche non salvate")
         self.lblStatoModifiche.setStyleSheet("color: #91620B; font-size: 11px; font-weight: 600;")
 
-    # Salva la scheda di allenamento associata al cliente selezionato (UC16).
+    # Salva la scheda di allenamento associata al cliente selezionato.
     def _salva_scheda(self) -> None:
         row = self.listClientiScheda.currentRow()
         if row < 0 or row >= len(self._clienti_filtrati):

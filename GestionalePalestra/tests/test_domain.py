@@ -103,8 +103,8 @@ class TestDomainModels(unittest.TestCase):
         self.assertEqual(cliente.getRuolo(), RuoloUtente.CLIENTE)
         self.assertEqual(cliente.getPercorsoFotografia(), "")
 
-    # Verifica hashing con salt individuale (RNF4) e validazione della password.
-    def test_account_hash_password_con_salt_individuale_rnf4(self) -> None:
+    # Verifica hashing con salt individuale e validazione della password.
+    def test_account_hash_password_con_salt(self) -> None:
         acc1 = Account.creaDaPasswordInChiaro("marco.neri", "Segreta123")
         acc2 = Account.creaDaPasswordInChiaro("marco.neri2", "Segreta123")
 
@@ -154,8 +154,8 @@ class TestDomainModels(unittest.TestCase):
         with self.assertRaises(ValueError):
             abb.aggiornaStato(StatoAbbonamento.ATTIVO)
 
-    # Verifica esito del pagamento, ricevuta PDF (RF8) e validazione dati in GestorePagamenti.
-    def test_pagamento_e_generazione_ricevuta_pdf_rf8(self) -> None:
+    # Verifica esito del pagamento, ricevuta PDF e validazione dati in GestorePagamenti.
+    def test_pagamento_e_ricevuta_pdf(self) -> None:
         cliente = Cliente("Marco", "Neri", "marco@palestra.it", "3334445555")
         pag = Pagamento(
             cliente=cliente,

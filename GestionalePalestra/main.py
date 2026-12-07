@@ -141,7 +141,7 @@ def main() -> int:
     archivio = ArchivioSQLite(db_path)
     servizi = costruisciServizi(archivio=archivio, cartellaBackup=backup_dir)
 
-    # Verifica giornaliera delle scadenze e del backup automatico all'avvio (RF21, RF22, RF23)
+    # Verifica giornaliera delle scadenze e del backup automatico all'avvio
     adesso_avvio = datetime.now()
     ultima_verifica = adesso_avvio.date()
     servizi.scadenze.verificaScadenze(ultima_verifica)
@@ -156,7 +156,7 @@ def main() -> int:
     app.setQuitOnLastWindowClosed(False)
     app.setStyleSheet(TEMA_GLOBALE_QSS)
 
-    # Controlla periodicamente il cambio giorno per la verifica scadenze (RF21/RF22) e il backup pianificato (RF23).
+    # Controlla periodicamente il cambio giorno per la verifica scadenze e il backup pianificato.
     def tick_manutenzione() -> None:
         nonlocal ultima_verifica
         adesso = datetime.now()
@@ -183,7 +183,7 @@ def main() -> int:
                 QTimer.singleShot(0, app.quit)
             return False
 
-    # Mostra la finestra di login (o configurazione primo avvio) e apre la dashboard del ruolo autenticato (RF1).
+    # Mostra la finestra di login (o configurazione primo avvio) e apre la dashboard del ruolo autenticato.
     def apri_sessione() -> None:
         nonlocal finestra_attiva
         stato_sessione["logout"] = False

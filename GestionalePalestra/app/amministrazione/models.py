@@ -10,7 +10,7 @@ from typing import Optional
 from app.utente.models import Cliente
 
 
-# Stati del ciclo di vita di un Abbonamento (RF9, RF10, RF21).
+# Stati del ciclo di vita di un Abbonamento.
 class StatoAbbonamento(str, Enum):
 
     ATTIVO = "ATTIVO"
@@ -19,7 +19,7 @@ class StatoAbbonamento(str, Enum):
     ANNULLATO = "ANNULLATO"
 
 
-# Esiti possibili di una transazione di pagamento (RF12, Figura 27).
+# Esiti possibili di una transazione di pagamento (Figura 27).
 class StatoPagamento(str, Enum):
 
     COMPLETATO = "COMPLETATO"
@@ -27,7 +27,7 @@ class StatoPagamento(str, Enum):
     IN_ATTESA = "IN_ATTESA"
 
 
-# Rappresentazione in memoria della ricevuta fiscale generata dinamicamente (RF8);
+# Rappresentazione in memoria della ricevuta fiscale generata dinamicamente;
 # non viene persistita nel DB ed e' esportabile come PDF nativo o tramite PyQt6.
 @dataclass(frozen=True)
 class PDF:
@@ -154,7 +154,7 @@ class PDF:
         return bytes(buffer)
 
 
-# Tipologia di abbonamento a catalogo della palestra (RF5).
+# Tipologia di abbonamento a catalogo della palestra.
 class TipologiaAbbonamento:
 
     # Inizializza e valida i dati della tipologia di abbonamento.
@@ -211,7 +211,7 @@ class TipologiaAbbonamento:
         self._prezzo = float(prezzo)
 
 
-# Sottoscrizione temporale associata a un Cliente e a una TipologiaAbbonamento (RF9, RF10, RF11).
+# Sottoscrizione temporale associata a un Cliente e a una TipologiaAbbonamento.
 class Abbonamento:
 
     # Matrice delle transizioni consentite per la macchina a stati dell'abbonamento (ANNULLATO e' terminale).
@@ -338,7 +338,7 @@ class Abbonamento:
         self._stato = stato
 
 
-# Periodo di congelamento temporaneo associato a un Abbonamento (RF9, RF21).
+# Periodo di congelamento temporaneo associato a un Abbonamento.
 class Sospensione:
 
     CAUSALE_CERTIFICATO_SCADUTO = "CERTIFICATO_MEDICO_SCADUTO"
@@ -420,7 +420,7 @@ class Sospensione:
         self._causale = causale.strip()
 
 
-# Transazione di pagamento effettuata da un Cliente (RF12, RF19, Figura 27).
+# Transazione di pagamento effettuata da un Cliente (Figura 27).
 class Pagamento:
 
     # Inizializza la transazione validando cliente, importo, metodo, causale, data, esito e abbonamento opzionale.

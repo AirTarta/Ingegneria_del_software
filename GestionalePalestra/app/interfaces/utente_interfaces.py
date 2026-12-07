@@ -27,12 +27,12 @@ class IAutenticazione(ABC):
 # Contratto di consultazione dei profili per gli altri componenti.
 class IConsultazioneProfili(ABC):
 
-    # RF2. Recupera il profilo cliente o segnala che l'identificativo non esiste.
+    # . Recupera il profilo cliente o segnala che l'identificativo non esiste.
     @abstractmethod
     def consultaCliente(self, idCliente: int) -> Cliente:
         pass
 
-    # RF3. Recupera il profilo allenatore o segnala che l'identificativo non esiste.
+    # . Recupera il profilo allenatore o segnala che l'identificativo non esiste.
     @abstractmethod
     def consultaAllenatore(self, idAllenatore: int) -> Allenatore:
         pass
@@ -50,27 +50,27 @@ class ICertificati(ABC):
 # Servizio di gestione anagrafica, account e certificati fornito da GestoreAnagrafica.
 class IAnagrafica(IConsultazioneProfili, ABC):
 
-    # RF2. Crea una nuova anagrafica o aggiorna un cliente esistente dopo aver validato i dati.
+    # . Crea una nuova anagrafica o aggiorna un cliente esistente dopo aver validato i dati.
     @abstractmethod
     def salvaCliente(self, cliente: Cliente) -> Cliente:
         pass
 
-    # RF3. Crea o aggiorna i dati anagrafici e la qualifica dell'allenatore.
+    # . Crea o aggiorna i dati anagrafici e la qualifica dell'allenatore.
     @abstractmethod
     def salvaAllenatore(self, allenatore: Allenatore) -> Allenatore:
         pass
 
-    # RF2/RF3. Elimina un profilo cliente o allenatore nel rispetto dei vincoli di integrità.
+    # . Elimina un profilo cliente o allenatore nel rispetto dei vincoli di integrità.
     @abstractmethod
     def eliminaProfilo(self, idUtilizzatore: int) -> bool:
         pass
 
-    # RF2. Crea l'account oppure ne aggiorna le credenziali salvando la password solo come hash.
+    # . Crea l'account oppure ne aggiorna le credenziali salvando la password solo come hash.
     @abstractmethod
     def creaOAggiornaAccount(self, idUtilizzatore: int, username: str, password: str) -> Account:
         pass
 
-    # RF2/RF21. Registra il nuovo certificato e rimuove la sola sospensione medica quando dovuto.
+    # . Registra il nuovo certificato e rimuove la sola sospensione medica quando dovuto.
     @abstractmethod
     def registraCertificato(self, idCliente: int, documento: DocumentoCliente) -> DocumentoCliente:
         pass

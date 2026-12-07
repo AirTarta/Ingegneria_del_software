@@ -1,4 +1,4 @@
-# Finestra di dialogo di accesso e configurazione primo avvio caricata da login_dialog.ui (RF1, UC1).
+# Finestra di dialogo di accesso e configurazione primo avvio caricata da login_dialog.ui.
 
 from __future__ import annotations
 
@@ -42,21 +42,21 @@ class LoginDialog(QDialog):
         modo = QLineEdit.EchoMode.Normal if visibile else QLineEdit.EchoMode.Password
         self.txtLoginPassword.setEchoMode(modo)
 
-    # Attiva la pagina di configurazione del primo Amministratore (UC1 punti 3.1-3.3).
+    # Attiva la pagina di configurazione del primo Amministratore.
     def _mostra_primo_avvio(self) -> None:
         self.lblTitolo.setText("Primo avvio")
         self.lblSottotitolo.setText("Configura l'account Amministratore principale per iniziare.")
         self.stackedModuli.setCurrentWidget(self.pagePrimoAvvio)
         self.txtSetupNome.setFocus()
 
-    # Attiva la pagina standard di autenticazione con username e password (UC1 punto 1).
+    # Attiva la pagina standard di autenticazione con username e password.
     def _mostra_login(self) -> None:
         self.lblTitolo.setText("Bentornato")
         self.lblSottotitolo.setText("Inserisci le tue credenziali per continuare.")
         self.stackedModuli.setCurrentWidget(self.pageLogin)
         self.txtLoginUsername.setFocus()
 
-    # Registra il primo Amministratore e rimanda alla schermata di login come da UC1 punto 3.4.
+    # Registra il primo Amministratore e rimanda alla schermata di login.
     def _esegui_primo_avvio(self) -> None:
         try:
             admin = Amministratore(

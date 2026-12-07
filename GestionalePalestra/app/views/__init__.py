@@ -1,5 +1,5 @@
 # Package Interfaccia Grafica PyQt6 (Step 3).
-# Ospita le finestre, tabelle e dialoghi in lingua italiana (RNF3, RNF5)
+# Ospita le finestre, tabelle e dialoghi in lingua italiana
 # per i tre ruoli: Amministratore, Allenatore e Cliente.
 
 from app.views.admin_window import AdminWindow
