@@ -1,4 +1,4 @@
-# Interfaccia del componente di persistenza IArchivio (Cap. 5.3 - Figura 28, Cap. 5.4 - Figura 29).
+# Interfaccia del componente di persistenza IArchivio.
 # Definisce tutti i metodi astratti che la classe concreta Persistenza SQLite (palestra.sqlite) dovra' implementare.
 
 from __future__ import annotations
@@ -34,7 +34,7 @@ if TYPE_CHECKING:
 # Contratto di accesso ai dati persistenti, alle transazioni e al backup SQLite.
 class IArchivio(ABC):
 
-    # --- Transazioni (Cap. 6.1) ---
+    # --- Transazioni ---
 
     # Context manager per eseguire piu' operazioni di lettura/scrittura nella stessa transazione atomica.
     @abstractmethod
