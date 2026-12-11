@@ -12,6 +12,7 @@ from PyQt6.QtWidgets import (
     QFormLayout,
     QGroupBox,
     QHBoxLayout,
+    QHeaderView,
     QLabel,
     QMessageBox,
     QPushButton,
@@ -77,9 +78,10 @@ class ProfiloWidget(QWidget):
         self._box_docs = QGroupBox("Documenti e Certificati Collegati", self)
         docs_layout = QVBoxLayout(self._box_docs)
         self._tab_docs = QTableWidget(0, 4, self._box_docs)
-        self._tab_docs.setHorizontalHeaderLabels(["ID", "Tipo", "Data Caricamento", "Data Scadenza"])
+        self._tab_docs.setHorizontalHeaderLabels(["ID", "TIPO", "DATA CARICAMENTO", "DATA SCADENZA"])
         self._tab_docs.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         self._tab_docs.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self._tab_docs.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         configura_tabella_moderna(self._tab_docs)
         docs_layout.addWidget(self._tab_docs)
 
@@ -90,7 +92,9 @@ class ProfiloWidget(QWidget):
         btn_row.addWidget(btn_esporta)
         docs_layout.addLayout(btn_row)
 
-        layout.addWidget(self._box_docs)
+        layout.addWidget(self._box_docs, 1)
+        self._spacer_fondo = QWidget(self)
+        layout.addWidget(self._spacer_fondo, 1)
         self.aggiorna()
 
     # Ricarica i dati anagrafici, l'eventuale foto e la tabella documenti dell'utente autenticato.
@@ -109,6 +113,7 @@ class ProfiloWidget(QWidget):
             self._lbl_extra_val.setText(u.getQualifica())
             self._lbl_foto_preview.setVisible(False)
             self._box_docs.setVisible(False)
+            self._spacer_fondo.setVisible(True)
         elif isinstance(u, Cliente):
             percorso_foto = u.getPercorsoFotografia()
             self._lbl_extra_label.setText("Fotografia:")
@@ -132,6 +137,7 @@ class ProfiloWidget(QWidget):
                 self._lbl_foto_preview.setVisible(False)
 
             self._box_docs.setVisible(True)
+            self._spacer_fondo.setVisible(False)
             self._documenti = self._servizi.anagrafica.elencaDocumentiCliente(u.getId())
             self._tab_docs.setRowCount(len(self._documenti))
             for idx, doc in enumerate(self._documenti):
@@ -146,6 +152,7 @@ class ProfiloWidget(QWidget):
             self._lbl_extra_val.setText("")
             self._lbl_foto_preview.setVisible(False)
             self._box_docs.setVisible(False)
+            self._spacer_fondo.setVisible(True)
 
     # Esporta su disco il contenuto binario del documento selezionato con estensione coerente.
     def _esporta_documento(self) -> None:

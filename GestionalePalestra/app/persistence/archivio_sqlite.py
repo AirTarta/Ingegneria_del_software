@@ -1,4 +1,4 @@
-# Implementazione SQLite di IArchivio per il database locale palestra.sqlite (Cap. 5.4, Cap. 6.2).
+# Implementazione SQLite di IArchivio per il database locale palestra.sqlite.
 
 from __future__ import annotations
 
@@ -38,7 +38,7 @@ from app.utente.models import (
 )
 
 
-# Implementazione locale su SQLite dell'interfaccia IArchivio (schema Cap. 5.5).
+# Implementazione locale su SQLite dell'interfaccia IArchivio.
 class ArchivioSQLite(IArchivio):
 
     # Apre il database SQLite sul percorso indicato e inizializza lo schema relazionale se assente.
